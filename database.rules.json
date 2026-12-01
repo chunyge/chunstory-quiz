@@ -13,18 +13,16 @@
         }
       }
     },
-    "land": {
-      "$pin": {
+    "landboard": {
+      "$cls": {
         ".read": true,
-        ".write": "$pin.matches(/^[0-9]{4}$/)",
-        "players": {
-          "$pid": {
-            "name": {
-              ".validate": "newData.isString() && newData.val().length <= 12"
-            },
-            "team": {
-              ".validate": "newData.isString() && newData.val().matches(/^(goguryeo|baekje|silla|goryeo|joseon)$/)"
-            }
+        ".write": true,
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "map": {
+          "$spot": {
+            ".validate": "$spot.matches(/^s([1-9]|[12][0-9]|3[0-6])$/) && newData.isString() && newData.val().matches(/^(goguryeo|baekje|silla|goryeo|joseon)$/)"
           }
         }
       }

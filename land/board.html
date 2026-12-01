@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한반도 땅따먹기</title>
+<link rel="stylesheet" href="land.css">
+</head>
+<body>
+<div class="game">
+  <div class="left" id="left"></div>
+  <div class="right" id="right"></div>
+</div>
+
+<script type="module">
+import { db, ref, get, set, update, push, remove, onValue, serverTimestamp, esc } from "../firebase.js";
+import { TEAMS, TEAM, SPOTS, countLand, stone, boardSvg } from "./land.js";
+
+const key = new URLSearchParams(location.search).get("c");
+const left = document.getElementById("left"), right = document.getElementById("right");
+const base = path => ref(db, `landboard/${key}${path ? "/" + path : ""}`);
+let room = null, brush = TEAMS[0].id, history = [], lastSpot = null, showPower = false;
+
+if (!key) location.href = "index.html";
+
+function baseMap() {
+  const m = {};
+  TEAMS.forEach(t => t.base.forEach(no => { m["s" + no] = t.id; }));
+  return m;
+}
+
+// ── 지도 ──
+function drawBoard() {
+  left.innerHTML = boardSvg(room.map || {}, true, lastSpot);
+  left.querySelectorAll(".spot").forEach(g => g.onclick = () => place(g.dataset.no));
+}
+
+async function place(no) {
+  const prev = room.map?.["s" + no] || null;
+  let next;
+  if (brush === "erase") next = null;
+  else if (prev === brush) next = null;          // 같은 나라 돌을 다시 누르면 빼기
+  else next = brush;                              // 빈 땅에 놓기 · 다른 나라 땅 빼앗기
+  if (prev === next) return;
+  history.push({ no, prev });
+  if (history.length > 50) history.shift();
+  lastSpot = next ? no : null;
+  await set(base(`map/s${no}`), next);
+}
+
+async function undo() {
+  const h = history.pop(); if (!h) return;
+  lastSpot = null;
+  await set(base(`map/s${h.no}`), h.prev);
+}
+
+// ── 오른쪽 패널 ──
+function palette() {
+  const cnt = countLand(room.map);
+  const btn = (id, inner, label, sub) =>
+    `<button class="pal ${brush === id ? "sel" : ""}" data-b="${id}">${inner}<span>${label}</span>${sub}</button>`;
+  return `<div class="palette">
+    ${TEAMS.map(t => btn(t.id, `<svg viewBox="-34 -34 68 68">${stone(t.id, 0, 0, 28)}</svg>`, esc(t.name), `<span class="cnt">${cnt[t.id]}</span>`)).join("")}
+    ${btn("erase", `<svg viewBox="-34 -34 68 68"><circle r="28" fill="#fff" stroke="#999" stroke-width="4" stroke-dasharray="6 5"/><text y="9" text-anchor="middle" font-size="26">✕</text></svg>`, "지우개", `<span class="cnt">&nbsp;</span>`)}
+  </div>`;
+}
+
+function roundTable(r) {
+  if (!r) return `<p class="muted">아직 기록한 라운드가 없어요. 아래에서 라운드를 기록하세요.</p>`;
+  const nm = id => id ? esc(TEAM[id]?.name || id) : "-";
+  return `<h3>${r.no}R${r.title ? " – " + esc(r.title) : ""}</h3>
+    <table class="rd">
+      <tr><td class="kind" rowspan="2">공 격</td><th>국 가</th><th>지 역</th></tr>
+      <tr><td>${nm(r.atkTeam)}</td><td>${esc(r.atkSpot || "-")}</td></tr>
+      <tr><td class="kind" rowspan="2">방 어</td><th>국 가</th><th>지 역</th></tr>
+      <tr><td>${nm(r.defTeam)}</td><td>${esc(r.defSpot || "-")}</td></tr>
+    </table>`;
+}
+
+function teamOptions(sel = "") {
+  return `<option value="">국가</option>` + TEAMS.map(t => `<option value="${t.id}" ${t.id === sel ? "selected" : ""}>${esc(t.name)}</option>`).join("");
+}
+
+function drawPanel() {
+  const logs = Object.entries(room.log || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => a.no - b.no);
+  const cur = logs[logs.length - 1];
+  const keep = { title: document.getElementById("rtitle")?.value };
+  right.innerHTML = `
+    <div class="title"><a href="index.html">← 학급</a>${esc(room.name)}</div>
+    ${palette()}
+    <p class="hint">나라를 고르고 지도의 땅을 누르면 돌이 놓여요. 다른 나라 땅을 누르면 빼앗고, 같은 나라 돌을 다시 누르면 빠져요.</p>
+    <div class="tools">
+      <button id="undo" ${history.length ? "" : "disabled"}>↶ 되돌리기</button>
+      <button id="power">${showPower ? "국가별 능력 닫기" : "국가별 능력 보기"}</button>
+      <button id="reset">기본 땅으로 새로 시작</button>
+      <button id="full">⛶ 전체 화면</button>
+    </div>
+    ${showPower ? `<div class="panel"><table class="pw">
+      <tr><th></th><th>기본 땅</th><th>국가별 능력</th></tr>
+      ${TEAMS.map(t => `<tr><th>${esc(t.name)}</th><td style="text-align:center">${t.base.join(", ")}</td><td>${esc(t.power)} (${esc(t.detail)})</td></tr>`).join("")}
+    </table><p class="muted" style="margin:6px 0 0;font-size:.85rem">네모 칸: 8, 9, 10, 13, 20, 25, 28</p></div>` : ""}
+    <div class="panel">${roundTable(cur)}</div>
+    <div class="panel">
+      <h3>${(cur?.no || 0) + 1}R 기록하기</h3>
+      <input id="rtitle" placeholder="라운드 제목 (예: 통일 전쟁 (가야의 경우))" style="width:100%" value="${esc(keep.title || "")}">
+      <div class="rowform"><b>공격</b><select id="atkT">${teamOptions(brush !== "erase" ? brush : "")}</select><input id="atkS" type="number" min="1" max="36" placeholder="지역"></div>
+      <div class="rowform"><b>방어</b><select id="defT">${teamOptions()}</select><input id="defS" type="number" min="1" max="36" placeholder="지역"></div>
+      <button id="save" style="background:#26890c;width:100%">라운드 기록 저장</button>
+    </div>
+    <div class="panel"><h3>지난 기록</h3><div class="log">${logs.length ? logs.slice().reverse().map(r => `
+      <div>${r.no}R ${esc(r.title || "")} — 공격 ${esc(TEAM[r.atkTeam]?.name || "-")} ${esc(r.atkSpot || "")} / 방어 ${esc(TEAM[r.defTeam]?.name || "-")} ${esc(r.defSpot || "")}
+        <a href="#" data-del="${r.id}" style="color:#c0392b;font-size:.85rem">삭제</a></div>`).join("") : `<span class="muted">없음</span>`}</div></div>`;
+
+  right.querySelectorAll(".pal").forEach(b => b.onclick = () => { brush = b.dataset.b; drawPanel(); });
+  document.getElementById("undo").onclick = undo;
+  document.getElementById("power").onclick = () => { showPower = !showPower; drawPanel(); };
+  document.getElementById("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  document.getElementById("reset").onclick = async () => {
+    if (!confirm(`${room.name} 판을 지우고 다섯 나라의 기본 땅만 놓을까요? (라운드 기록은 그대로 둡니다)`)) return;
+    history = []; lastSpot = null;
+    await set(base("map"), baseMap());
+  };
+  document.getElementById("save").onclick = async () => {
+    const r = {
+      no: (cur?.no || 0) + 1,
+      title: document.getElementById("rtitle").value.trim().slice(0, 40),
+      atkTeam: document.getElementById("atkT").value, atkSpot: document.getElementById("atkS").value,
+      defTeam: document.getElementById("defT").value, defSpot: document.getElementById("defS").value,
+      at: serverTimestamp()
+    };
+    if (!r.atkTeam && !r.defTeam) return;
+    document.getElementById("rtitle").value = "";
+    await set(push(base("log")), r);
+  };
+  right.querySelectorAll("[data-del]").forEach(a => a.onclick = e => {
+    e.preventDefault();
+    if (confirm("이 라운드 기록을 지울까요?")) remove(base(`log/${a.dataset.del}`));
+  });
+}
+
+onValue(base(), snap => {
+  room = snap.val();
+  if (!room) { right.innerHTML = `<div class="panel">이 학급 판을 찾지 못했어요. <a href="index.html">학급 목록으로</a></div>`; left.innerHTML = ""; return; }
+  document.title = `${room.name} · 한반도 땅따먹기`;
+  drawBoard();
+  // 입력 중일 때는 패널을 다시 그리지 않음 (다른 기기에서 돌을 놓아도 입력이 지워지지 않게)
+  const typing = document.activeElement && ["INPUT", "SELECT"].includes(document.activeElement.tagName);
+  if (!typing) drawPanel();
+  else right.querySelectorAll(".pal .cnt").forEach((el, i) => { const t = TEAMS[i]; if (t) el.textContent = countLand(room.map)[t.id]; });
+});
+</script>
+</body>
+</html>

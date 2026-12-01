@@ -1,72 +1,62 @@
-// 땅따먹기 공통 설정: 나라(모둠), 지도 칸, 지도 그리기
+// 한반도 땅따먹기 공통 설정: 나라, 36개 땅, 학급 이름
 import { esc } from "../firebase.js";
 
-// 다섯 나라 = 다섯 모둠
+// 나라 (모둠) — 기본 땅과 능력은 수업 자료의 '모둠별 국가' 표 그대로
 export const TEAMS = [
-  { id: "goguryeo", name: "고구려", color: "#c0392b", mark: "高" },
-  { id: "baekje",   name: "백제",   color: "#2471a3", mark: "百" },
-  { id: "silla",    name: "신라",   color: "#c9970a", mark: "新" },
-  { id: "goryeo",   name: "고려",   color: "#138d75", mark: "麗" },
-  { id: "joseon",   name: "조선",   color: "#7d3c98", mark: "朝" }
+  { id: "goguryeo", name: "고구려", ch: "고", fill: "#d9c2ec", line: "#7b4a1e", ink: "#c0392b",
+    base: [25, 26, 27], power: "추가 공격력", detail: "추가 공격 1회 가능" },
+  { id: "baekje", name: "백제", ch: "백", fill: "#4cc3d9", line: "#17879c", ink: "#ffffff",
+    base: [16, 17, 18], power: "해상 공격력", detail: "네모난 곳은 점프 점령 가능" },
+  { id: "silla", name: "신라", ch: "신", fill: "#f3ee5d", line: "#b8b000", ink: "#7a6a00",
+    base: [1, 2, 3], power: "돌파 공격력", detail: "홀수 번호 점프 공격 가능, 네모 제외" },
+  { id: "goryeo", name: "고려", ch: "고", fill: "#1f1f1f", line: "#000000", ink: "#ffffff",
+    base: [4, 5, 6], power: "추가 방어력", detail: "1곳 방어 무료 or 추가 방어 1회 가능" },
+  { id: "joseon", name: "조선", ch: "조", fill: "#ffd3d3", line: "#222222", ink: "#222222",
+    base: [33, 34, 35], power: "돌파 공격력", detail: "짝수 번호 점프 공격 가능, 네모 제외" }
 ];
 export const TEAM = Object.fromEntries(TEAMS.map(t => [t.id, t]));
 
-// 지도 칸 (실제 경계가 아니라 위치만 본뜬 타일 지도)
-export const TILES = [
-  { id: "yodong",   name: "요동",        x: 20,  y: 20 },
-  { id: "manju",    name: "만주",        x: 160, y: 10 },
-  { id: "baekdu",   name: "백두산",      x: 300, y: 30 },
-  { id: "pyeongan", name: "평안",        x: 120, y: 120 },
-  { id: "hamgyeong",name: "함경",        x: 270, y: 130 },
-  { id: "hwanghae", name: "황해",        x: 70,  y: 225 },
-  { id: "gyeonggi", name: "경기",        x: 200, y: 245 },
-  { id: "gangwon",  name: "강원",        x: 330, y: 235 },
-  { id: "chungcheong", name: "충청",     x: 170, y: 350 },
-  { id: "jeolla",   name: "전라",        x: 120, y: 455 },
-  { id: "gyeongsang", name: "경상",      x: 290, y: 400 },
-  { id: "jeju",     name: "제주",        x: 90,  y: 585 },
-  { id: "ulleung",  name: "울릉도·독도", x: 450, y: 300 }
-];
-const TW = 120, TH = 82;
+// 36개 땅의 위치 (map.png 1314×1490 픽셀 기준). sq = 네모(바다) 칸
+export const MAP_W = 1314, MAP_H = 1490;
+export const SPOTS = {
+  1: [1043, 1107], 2: [1080, 1046], 3: [1068, 1177], 4: [992, 1200], 5: [962, 1146], 6: [921, 1200],
+  7: [927, 1264], 8: [815, 1301, "sq"], 9: [767, 1424, "sq"], 10: [1270, 958, "sq"], 11: [833, 1198],
+  12: [868, 1140], 13: [815, 1012, "sq"], 14: [962, 1057], 15: [891, 1094], 16: [880, 1035],
+  17: [939, 975], 18: [845, 928], 19: [1010, 952], 20: [956, 852, "sq"], 21: [779, 875],
+  22: [714, 833], 23: [702, 750], 24: [927, 657], 25: [1058, 568, "sq"], 26: [603, 589],
+  27: [691, 539], 28: [207, 816, "sq"], 29: [278, 527], 30: [396, 362], 31: [620, 256],
+  32: [991, 374], 33: [873, 214], 34: [974, 72], 35: [691, 67], 36: [1187, 326]
+};
 
-// 지도 SVG. map = { tileId: teamId }, selectable = true면 고를 수 있는 칸에 표시
-export function mapSvg(map = {}, selectable = null) {
-  const cells = TILES.map(t => {
-    const owner = map[t.id] ? TEAM[map[t.id]] : null;
-    const can = selectable ? selectable(t.id) : false;
-    const fill = owner ? owner.color : "#f4ead2";
-    const ink = owner ? "#fff" : "#5b4a2e";
-    return `<g class="tile${can ? " can" : ""}" data-tile="${t.id}">
-      <rect x="${t.x}" y="${t.y}" width="${TW}" height="${TH}" rx="16" fill="${fill}"
-        stroke="${can ? "#fff" : "#5b4a2e"}" stroke-width="${can ? 5 : 2}" ${can ? 'stroke-dasharray="10 6"' : ""}/>
-      <text x="${t.x + TW / 2}" y="${t.y + (owner ? 34 : 48)}" text-anchor="middle" font-size="${t.name.length > 4 ? 17 : 22}" font-weight="800" fill="${ink}">${esc(t.name)}</text>
-      ${owner ? `<text x="${t.x + TW / 2}" y="${t.y + 64}" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">${esc(owner.mark)} ${esc(owner.name)}</text>` : ""}
-    </g>`;
-  }).join("");
-  return `<svg class="landmap" viewBox="0 0 590 680" xmlns="http://www.w3.org/2000/svg">
-    <rect x="0" y="0" width="590" height="680" rx="20" fill="#a9cce3"/>${cells}</svg>`;
+// 학급 이름 → Firebase 키 (. # $ [ ] / 와 공백 정리)
+export function classKey(name) {
+  return String(name).trim().replace(/[.#$\[\]\/]/g, "").replace(/\s+/g, "_").slice(0, 30);
 }
 
 export function countLand(map = {}) {
   const c = Object.fromEntries(TEAMS.map(t => [t.id, 0]));
-  Object.values(map).forEach(id => { if (c[id] !== undefined) c[id]++; });
+  Object.values(map || {}).forEach(id => { if (c[id] !== undefined) c[id]++; });
   return c;
 }
 
-export const LAND_CSS = `
-.landmap { width: 100%; max-width: 560px; display: block; margin: 0 auto; }
-.landmap .tile.can { cursor: pointer; }
-.landmap .tile.can rect { animation: blink 1s infinite alternate; }
-@keyframes blink { from { opacity: 1; } to { opacity: .55; } }
-.teams { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 14px 0; }
-.team { border-radius: 12px; padding: 10px; color: #fff; text-align: center; font-weight: bold; }
-.team .nm { font-size: 1.4rem; }
-.team .sub { font-size: .95rem; opacity: .95; }
-.team.turn { outline: 6px solid #fff; }
-.split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: start; }
-.panel { background: #fff; color: #222; border-radius: 14px; padding: 18px; }
-.turnbox { font-size: 1.6rem; font-weight: 900; text-align: center; padding: 14px; border-radius: 12px; color: #fff; margin-bottom: 12px; }
-.pick { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.pick button { font-size: 1.4rem; padding: 16px; }
-@media (max-width: 900px) { .split { grid-template-columns: 1fr; } .teams { grid-template-columns: repeat(3, 1fr); } }
-`;
+// 돌 하나 (SVG)
+export function stone(team, x, y, r = 30) {
+  const t = TEAM[team];
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${t.fill}" stroke="${t.line}" stroke-width="${r / 6}"/>
+    <text x="${x}" y="${y + r * 0.38}" text-anchor="middle" font-size="${r * 1.05}" font-weight="900" fill="${t.ink}">${esc(t.ch)}</text>`;
+}
+
+// 지도 + 돌. map = { 번호: 나라id }
+export function boardSvg(map = {}, clickable = false, lastSpot = null) {
+  const marks = Object.entries(SPOTS).map(([no, [x, y]]) => {
+    const owner = map?.["s" + no];
+    return `<g class="spot${clickable ? " can" : ""}" data-no="${no}">
+      <circle class="hit" cx="${x}" cy="${y}" r="40" fill="transparent"/>
+      ${owner ? stone(owner, x, y) : ""}
+      ${owner ? `<text x="${x}" y="${y - 36}" text-anchor="middle" font-size="22" font-weight="900" fill="#e67e22" stroke="#fff" stroke-width="5" paint-order="stroke">${no}</text>` : ""}
+      ${String(lastSpot) === no ? `<circle cx="${x}" cy="${y}" r="42" fill="none" stroke="#e21b3c" stroke-width="6" stroke-dasharray="10 6"/>` : ""}
+    </g>`;
+  }).join("");
+  return `<svg class="board" viewBox="0 0 ${MAP_W} ${MAP_H}" xmlns="http://www.w3.org/2000/svg">
+    <image href="map.png" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/>${marks}</svg>`;
+}

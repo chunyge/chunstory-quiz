@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한반도 땅따먹기 - 학급 선택</title>
+<link rel="stylesheet" href="land.css">
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script type="module">
+import { db, ref, get, set, update, remove, onValue, serverTimestamp, esc } from "../firebase.js";
+import { TEAMS, classKey, countLand } from "./land.js";
+
+const app = document.getElementById("app");
+let classes = {};
+
+function baseMap() {
+  const m = {};
+  TEAMS.forEach(t => t.base.forEach(no => { m["s" + no] = t.id; }));
+  return m;
+}
+
+function render() {
+  const list = Object.entries(classes).sort((a, b) => (a[1].order ?? 0) - (b[1].order ?? 0) || a[1].name.localeCompare(b[1].name, "ko"));
+  app.innerHTML = `
+    <h1>한반도 땅따먹기</h1>
+    <p class="muted">학급을 고르면 그 학급의 게임판이 열려요. 학급마다 판이 따로 저장되어 다음 시간에 이어서 할 수 있어요.</p>
+    <div class="card">
+      <b>학급 추가</b>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <input id="nm" placeholder="예: 2 금형 1" maxlength="20" style="flex:1;min-width:180px">
+        <button id="add" style="background:#26890c">학급 만들기</button>
+      </div>
+      <p class="muted" style="margin:8px 0 0;font-size:.9rem">여러 학급을 한 번에 만들려면 쉼표로 나눠 적어요. (예: 2 금형 1, 2 금형 2, 2 자동화 1, 2 자동화 2)</p>
+      <p id="err" style="color:#e21b3c;font-weight:bold;margin:6px 0 0"></p>
+    </div>
+    <div class="classes">${list.length ? list.map(([k, c]) => {
+      const n = countLand(c.map); const total = Object.values(n).reduce((a, b) => a + b, 0);
+      const r = c.log ? Object.keys(c.log).length : 0;
+      return `<div class="cls" data-k="${esc(k)}"><div class="nm">${esc(c.name)}</div>
+        <div class="sub">돌 ${total}개 · 기록 ${r}라운드</div></div>`;
+    }).join("") : `<p class="muted">아직 학급이 없어요. 위에서 학급을 만들어 주세요.</p>`}</div>`;
+  document.getElementById("add").onclick = addClasses;
+  document.getElementById("nm").onkeydown = e => { if (e.key === "Enter") addClasses(); };
+  app.querySelectorAll(".cls").forEach(el => el.onclick = () => { location.href = `board.html?c=${encodeURIComponent(el.dataset.k)}`; });
+}
+
+async function addClasses() {
+  const names = document.getElementById("nm").value.split(",").map(s => s.trim()).filter(Boolean);
+  const err = document.getElementById("err");
+  if (!names.length) { err.textContent = "학급 이름을 입력하세요."; return; }
+  const upd = {};
+  let order = Object.keys(classes).length;
+  for (const name of names) {
+    const k = classKey(name);
+    if (!k) continue;
+    if (classes[k] || upd[k]) { err.textContent = `'${name}' 학급은 이미 있어요.`; return; }
+    upd[k] = { name, order: order++, map: baseMap(), created: serverTimestamp() };
+  }
+  await update(ref(db, "landboard"), upd);
+}
+
+onValue(ref(db, "landboard"), snap => { classes = snap.val() || {}; render(); });
+</script>
+</body>
+</html>
