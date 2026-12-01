@@ -28,6 +28,13 @@ host.html 첫 화면에서 한 줄에 한 문제씩 적습니다.
 4. 라운드마다 제목, 공격(국가·지역), 방어(국가·지역)를 기록하면 PPT 표처럼 보여 줍니다.
 5. 지도는 `tools/make_basemap.py`가 그린 일러스트 지도(`land/basemap.js`)입니다. 땅 위치는 생성기의 `SP`(경위도)에서 고치고 `python3 tools/make_basemap.py land/basemap.js`로 다시 만듭니다. 나라별 기본 땅·능력·색은 `land/land.js`의 `TEAMS`에서 고칩니다.
 
+## 역사 발전 대항전 (보드판)
+- 주소: https://chunyge.github.io/chunstory-quiz/growth/
+- 해방 → 내전 → 독재 → 경공업 → 중공업 → 민주화 → IT 강국 → K-컬처 → 통일한국, 9단계를 ㄹ자 길로 이동합니다.
+- 아래 컨트롤러에서 팀(반) 추가·삭제, 말 이동(◀ ▶), 점수(-50/+50/+100). 순위는 단계 → 점수 순.
+- 판은 Firebase(growth/main)에 저장되어 어느 기기에서 열어도 같습니다. 다른 판이 필요하면 주소 끝에 `?b=판이름`.
+- 단계 이름·색·아이콘은 `growth/index.html`의 `STAGES`에서 고칩니다.
+
 ## 보안 규칙
 Firebase 테스트 모드는 2026-12-27에 끝납니다. 그 전에 Firebase 콘솔 → Realtime Database → 규칙에
-`database.rules.json` 내용을 붙여 넣고 게시하세요. (rooms 아래 4자리 PIN 방, landboard 아래 학급 판 4자리 PIN 방만 쓸 수 있게 제한)
+`database.rules.json` 내용을 붙여 넣고 게시하세요. (rooms 아래 4자리 PIN 방, landboard 아래 학급 판, growth 아래 보드판 4자리 PIN 방만 쓸 수 있게 제한)

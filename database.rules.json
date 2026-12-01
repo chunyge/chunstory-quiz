@@ -26,6 +26,25 @@
           }
         }
       }
+    },
+    "growth": {
+      "$board": {
+        ".read": true,
+        ".write": true,
+        "teams": {
+          "$t": {
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 10"
+            },
+            "stage": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
+            },
+            "pts": {
+              ".validate": "newData.isNumber()"
+            }
+          }
+        }
+      }
     }
   }
 }

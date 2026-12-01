@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>역사 발전 대항전</title>
+<style>
+:root {
+  --bg: #07111b; --card: #0f2131; --card2: #14304a; --line: #22405a;
+  --ink: #eef3f7; --muted: #8fa6bc; --gold: #e3b964; --gold2: #f3d79a; --ivory: #f5eedb;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  color: var(--ink); font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; overflow: hidden;
+  background: radial-gradient(1100px 650px at 50% -15%, #1a3956 0%, var(--bg) 62%) fixed;
+}
+button { font-family: inherit; font-weight: 700; border: 0; border-radius: 10px; cursor: pointer; color: var(--ink); background: var(--card2); }
+button:disabled { opacity: .35; cursor: default; }
+input { font-family: inherit; font-size: 1.05rem; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #0a1926; color: var(--ink); outline: none; }
+input:focus { border-color: var(--gold); }
+.serif { font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif; }
+
+.app { height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 14px 26px 6px; gap: 16px; }
+.brand .eyebrow { font-size: .78rem; letter-spacing: .5em; color: var(--gold); }
+.brand h1 { margin: 2px 0 0; font-size: 2.3rem; letter-spacing: .14em; color: var(--ivory); font-weight: 700; }
+.top-tools { display: flex; gap: 8px; }
+.top-tools button { background: transparent; border: 1px solid var(--line); padding: 9px 14px; font-size: .9rem; font-weight: 600; }
+.top-tools button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold2); }
+
+main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 20px; padding: 8px 26px 14px; }
+.board-wrap { position: relative; min-height: 0; }
+.board { position: relative; height: 100%; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 34px 46px; padding: 10px; }
+.road { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.road .base { fill: none; stroke: #1c3a55; stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+.road .lit { fill: none; stroke: url(#roadGrad); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 8px #e3b96499); }
+.road .dash { fill: none; stroke: #3a5b78; stroke-width: 2; stroke-dasharray: 2 12; stroke-linecap: round; }
+
+.stage {
+  position: relative; z-index: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 20px; padding: 14px 16px 12px;
+  background: linear-gradient(165deg, #142d45 0%, #0d1e2f 70%); border: 1px solid var(--line);
+  box-shadow: 0 14px 30px #0008, inset 0 1px 0 #ffffff10; overflow: hidden;
+}
+.stage::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--acc); opacity: .9; }
+.stage.reached { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); }
+.stage.final { background: linear-gradient(165deg, #2a2a1a 0%, #142334 70%); }
+.stage .head { display: flex; align-items: center; gap: 10px; }
+.stage .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--acc) 18%, transparent); border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent); flex: none; }
+.stage .ico svg { width: 24px; height: 24px; stroke: var(--acc); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.stage .name { font-size: 1.45rem; font-weight: 700; color: var(--ivory); }
+.stage .no { margin-left: auto; font-size: .72rem; letter-spacing: .3em; color: var(--muted); }
+.stage .tokens { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px 14px; padding-top: 8px; }
+.stage .empty { color: #4d6780; font-size: .9rem; letter-spacing: .2em; }
+
+.token { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.token .disc {
+  width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font-size: 30px;
+  background: radial-gradient(circle at 34% 28%, #ffffffcc 0 6%, var(--tc) 38%, color-mix(in srgb, var(--tc) 45%, #000) 100%);
+  box-shadow: 0 8px 16px #000a, inset 0 -4px 8px #0005, 0 0 0 3px #0b1a28, 0 0 0 5px var(--tc);
+}
+.token .tag { background: #0b1a28ee; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: .8rem; font-weight: 800; white-space: nowrap; }
+.token .tag b { color: var(--gold2); font-weight: 800; margin-left: 4px; }
+.token .crown { position: absolute; top: -18px; font-size: 20px; filter: drop-shadow(0 2px 3px #000); }
+
+aside { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.panel { background: linear-gradient(180deg, var(--card), #0b1a29); border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
+.panel h3 { margin: 0 0 10px; font-size: 1.05rem; color: var(--ivory); letter-spacing: .08em; }
+.rank { display: flex; flex-direction: column; gap: 8px; }
+.rank .row { display: grid; grid-template-columns: 26px 36px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #0b1a28; border: 1px solid #1a334a; }
+.rank .row.first { border-color: var(--gold); background: linear-gradient(90deg, #2a2412, #0b1a28); }
+.rank .pos { font-weight: 900; color: var(--gold2); text-align: center; }
+.rank .mini { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: radial-gradient(circle at 34% 28%, #ffffffaa 0 6%, var(--tc) 40%, color-mix(in srgb, var(--tc) 45%, #000)); }
+.rank .who { font-weight: 800; } .rank .where { font-size: .78rem; color: var(--muted); }
+.rank .pts { font-weight: 900; color: var(--gold2); font-variant-numeric: tabular-nums; }
+.progress { height: 6px; border-radius: 6px; background: #0b1a28; overflow: hidden; margin-top: 4px; }
+.progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--tc), var(--gold)); }
+
+/* 컨트롤러 */
+.ctrl { border-top: 1px solid var(--line); background: #08131ef2; backdrop-filter: blur(6px); padding: 12px 26px 14px; }
+.ctrl.hidden .cards { display: none; }
+.ctrl .bar { display: flex; align-items: center; gap: 10px; }
+.ctrl .bar h2 { margin: 0; font-size: 1.05rem; letter-spacing: .1em; color: var(--ivory); }
+.ctrl .bar .sp { flex: 1; }
+.btn-gold { background: linear-gradient(180deg, var(--gold2), var(--gold)); color: #2b1d05; padding: 9px 16px; }
+.btn-line { background: transparent; border: 1px solid var(--line); padding: 9px 14px; font-weight: 600; }
+.cards { display: flex; gap: 12px; overflow-x: auto; padding: 12px 2px 4px; }
+.cards::-webkit-scrollbar { height: 8px; } .cards::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+.tc { flex: 0 0 250px; background: linear-gradient(180deg, var(--card), #0b1a29); border: 1px solid var(--line); border-top: 3px solid var(--tc); border-radius: 14px; padding: 10px 12px; }
+.tc .top { display: flex; align-items: center; gap: 8px; }
+.tc .top .mini { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; background: var(--tc); }
+.tc .top .nm { font-weight: 800; font-size: 1.05rem; }
+.tc .top .pt { margin-left: auto; color: var(--gold2); font-weight: 900; font-variant-numeric: tabular-nums; }
+.tc .top .x { background: transparent; color: var(--muted); padding: 2px 6px; font-size: .9rem; }
+.tc .top .x:hover { color: #e3828f; }
+.tc .line { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 6px; }
+.tc .lbl { font-size: .78rem; color: var(--muted); width: 34px; }
+.tc .mv { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: flex-end; }
+.tc .mv button { width: 34px; height: 30px; padding: 0; font-size: .9rem; }
+.tc .mv .st { min-width: 72px; text-align: center; font-weight: 700; font-size: .9rem; }
+.tc .sc { display: flex; gap: 5px; flex: 1; justify-content: flex-end; }
+.tc .sc button { padding: 6px 8px; font-size: .82rem; }
+.tc .sc .m { background: #3a1a20; color: #f2a5ae; } .tc .sc .p { background: #173a26; color: #95e0b0; } .tc .sc .pp { background: #16324d; color: #9fd2ff; }
+
+/* 팀 추가 창 */
+.modal { position: fixed; inset: 0; background: #000a; display: none; align-items: center; justify-content: center; z-index: 20; }
+.modal.open { display: flex; }
+.modal .box { width: min(460px, 92vw); background: linear-gradient(180deg, #142d45, #0c1d2d); border: 1px solid #3a5a78; border-radius: 20px; padding: 22px; box-shadow: 0 30px 80px #000c; }
+.modal h3 { margin: 0 0 14px; color: var(--ivory); }
+.avatars, .colors { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.avatars button { width: 46px; height: 46px; font-size: 24px; padding: 0; background: #0b1a28; border: 2px solid transparent; }
+.colors button { width: 34px; height: 34px; border-radius: 50%; padding: 0; border: 3px solid transparent; }
+.avatars .sel, .colors .sel { border-color: var(--gold); }
+.modal .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+@media (max-width: 1000px) { body { overflow: auto; } .app { height: auto; } main { grid-template-columns: 1fr; } .board { height: 900px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><div class="eyebrow">HISTORY BOARD GAME</div><h1 class="serif">역사 발전 대항전</h1></div>
+    <div class="top-tools">
+      <button id="undo" disabled>↶ 되돌리기</button>
+      <button id="resetAll">처음부터</button>
+      <button id="full">⛶ 전체 화면</button>
+    </div>
+  </header>
+  <main>
+    <div class="board-wrap"><div class="board" id="board"></div></div>
+    <aside>
+      <div class="panel" style="flex:1;min-height:0;overflow:auto"><h3>순위</h3><div class="rank" id="rank"></div></div>
+    </aside>
+  </main>
+  <section class="ctrl" id="ctrl">
+    <div class="bar"><h2>보드게임 컨트롤러</h2><span class="sp"></span>
+      <button class="btn-gold" id="add">＋ 새 말(팀) 추가</button>
+      <button class="btn-line" id="toggle">패널 숨기기</button>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+</div>
+
+<div class="modal" id="modal"><div class="box">
+  <h3>새 말(팀) 추가</h3>
+  <input id="tname" maxlength="10" placeholder="팀 이름 (예: 3반)" style="width:100%">
+  <div class="avatars" id="avatars"></div>
+  <div class="colors" id="colors"></div>
+  <div class="acts"><button class="btn-line" id="cancel">취소</button><button class="btn-gold" id="ok">추가하기</button></div>
+</div></div>
+<canvas id="fx"></canvas>
+
+<script type="module">
+import { db, ref, set, push, remove, update, onValue } from "../firebase.js";
+
+// ── 단계 (이름·색·아이콘) ──
+const ICON = {
+  sun: '<path d="M4 18h16"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 6v3M5.6 9.6l2 2M18.4 9.6l-2 2M3 14h2M19 14h2"/>',
+  swords: '<path d="M4 4l10 10M20 4L10 14"/><path d="M12 16l-2 2M6 14l4 4M18 14l-4 4M12 16l2 2"/><path d="M4 20l3-3M20 20l-3-3"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/>',
+  shirt: '<path d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3c-.5 1.5-2 2.5-4 2.5S8.5 5.5 8 4z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/>',
+  candle: '<rect x="9" y="10" width="6" height="10" rx="1"/><path d="M12 3c1.6 1.8 2 3 2 4a2 2 0 0 1-4 0c0-1 .4-2.2 2-4z"/><path d="M6 20h12"/>',
+  chip: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
+  music: '<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>',
+  unity: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M9 11h6M12 8v6"/>'
+};
+const STAGES = [
+  { name: "해방",     acc: "#f4c56a", ico: "sun" },
+  { name: "내전",     acc: "#e3645c", ico: "swords" },
+  { name: "독재",     acc: "#a68ae6", ico: "lock" },
+  { name: "경공업",   acc: "#f29b5a", ico: "shirt" },
+  { name: "중공업",   acc: "#9fb3c8", ico: "gear" },
+  { name: "민주화",   acc: "#f2d36b", ico: "candle" },
+  { name: "IT 강국",  acc: "#4fc3e8", ico: "chip" },
+  { name: "K-컬처",   acc: "#ff86bd", ico: "music" },
+  { name: "통일한국", acc: "#7ad39a", ico: "unity" }
+];
+const LAST = STAGES.length - 1;
+// ㄹ자 길: 1→2→3, 6←5←4, 7→8→9
+const CELL = i => { const r = Math.floor(i / 3), c = i % 3; return { r, c: r % 2 ? 2 - c : c }; };
+
+const AVATARS = ["🦁", "🐯", "🐻", "🐼", "🦊", "🐰", "🐨", "🐸", "🐧", "🦄", "🐲", "🐺", "🦅", "🐬"];
+const COLORS = ["#e0605a", "#4f8ff0", "#2fb7cf", "#e66aa6", "#e3b33f", "#58c48a", "#9b7be0", "#f08a4b", "#7f8c9b", "#c0d860"];
+
+const key = new URLSearchParams(location.search).get("b") || "main";
+const base = p => ref(db, `growth/${key}${p ? "/" + p : ""}`);
+let teams = {}, undoStack = [], lastCelebrated = new Set(), firstLoad = true;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const list = () => Object.entries(teams).map(([id, t]) => ({ id, ...t })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+const ranked = () => list().slice().sort((a, b) => (b.stage || 0) - (a.stage || 0) || (b.pts || 0) - (a.pts || 0));
+
+// ── 그리기 ──
+function drawBoard() {
+  const before = {};
+  document.querySelectorAll(".token[data-id]").forEach(el => before[el.dataset.id] = el.getBoundingClientRect());
+  const lead = ranked()[0];
+  const maxStage = Math.max(-1, ...list().map(t => t.stage || 0));
+  $("board").innerHTML = `<svg class="road" id="road"></svg>` + STAGES.map((s, i) => {
+    const { r, c } = CELL(i);
+    const here = list().filter(t => (t.stage || 0) === i);
+    return `<div class="stage ${i <= maxStage ? "reached" : ""} ${i === LAST ? "final" : ""}" data-i="${i}" style="--acc:${s.acc};grid-row:${r + 1};grid-column:${c + 1}">
+      <div class="head"><div class="ico"><svg viewBox="0 0 24 24">${ICON[s.ico]}</svg></div>
+        <div class="name serif">${esc(s.name)}</div><div class="no">STAGE ${String(i + 1).padStart(2, "0")}</div></div>
+      <div class="tokens">${here.length ? here.map(t => `
+        <div class="token" data-id="${t.id}" style="--tc:${t.color}">
+          ${lead && lead.id === t.id && ((lead.stage || 0) > 0 || (lead.pts || 0) > 0) ? `<span class="crown">👑</span>` : ""}
+          <div class="disc">${esc(t.avatar)}</div><div class="tag">${esc(t.name)}<b>${t.pts || 0}</b></div>
+        </div>`).join("") : `<span class="empty">비어 있음</span>`}</div>
+    </div>`;
+  }).join("");
+  drawRoad(maxStage);
+  // 말이 옮겨 가는 움직임
+  document.querySelectorAll(".token[data-id]").forEach(el => {
+    const b = before[el.dataset.id]; if (!b) return;
+    const a = el.getBoundingClientRect(); const dx = b.left - a.left, dy = b.top - a.top;
+    if (Math.abs(dx) + Math.abs(dy) < 2) return;
+    el.animate([{ transform: `translate(${dx}px,${dy}px) scale(1.08)` }, { transform: "translate(0,0) scale(1)" }],
+      { duration: 650, easing: "cubic-bezier(.2,.8,.2,1)" });
+  });
+}
+
+function drawRoad(maxStage) {
+  const svg = $("road"), box = $("board").getBoundingClientRect();
+  const pts = STAGES.map((_, i) => {
+    const el = document.querySelector(`.stage[data-i="${i}"]`).getBoundingClientRect();
+    return [el.left - box.left + el.width / 2, el.top - box.top + el.height / 2];
+  });
+  // 모서리를 둥글게 이은 길
+  const path = n => {
+    let d = `M${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i <= n; i++) {
+      const [x, y] = pts[i], [px, py] = pts[i - 1];
+      if (px !== x && py !== y) d += `Q${x} ${py} ${x} ${y}`; else d += `L${x} ${y}`;
+    }
+    return d;
+  };
+  svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+  svg.innerHTML = `<defs><linearGradient id="roadGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d79a"/><stop offset="1" stop-color="#e3b964"/></linearGradient></defs>
+    <path class="base" d="${path(LAST)}"/><path class="dash" d="${path(LAST)}"/>${maxStage > 0 ? `<path class="lit" d="${path(maxStage)}"/>` : ""}`;
+}
+
+function drawRank() {
+  $("rank").innerHTML = ranked().map((t, i) => `
+    <div class="row ${i === 0 ? "first" : ""}" style="--tc:${t.color}">
+      <div class="pos">${i + 1}</div><div class="mini">${esc(t.avatar)}</div>
+      <div><div class="who">${esc(t.name)}</div><div class="where">${esc(STAGES[t.stage || 0].name)} · ${(t.stage || 0) + 1}/${STAGES.length}</div>
+        <div class="progress"><span style="width:${((t.stage || 0) / LAST) * 100}%"></span></div></div>
+      <div class="pts">${t.pts || 0}</div>
+    </div>`).join("") || `<p style="color:var(--muted);margin:0">아래에서 팀을 추가하세요.</p>`;
+}
+
+function drawCards() {
+  $("cards").innerHTML = list().map(t => `
+    <div class="tc" style="--tc:${t.color}" data-id="${t.id}">
+      <div class="top"><div class="mini">${esc(t.avatar)}</div><div class="nm">${esc(t.name)}</div><div class="pt">${t.pts || 0} pt</div>
+        <button class="x" data-act="del" title="팀 삭제">✕</button></div>
+      <div class="line"><span class="lbl">말 이동</span><div class="mv">
+        <button data-act="prev" ${(t.stage || 0) <= 0 ? "disabled" : ""}>◀</button><span class="st">${esc(STAGES[t.stage || 0].name)}</span>
+        <button data-act="next" ${(t.stage || 0) >= LAST ? "disabled" : ""} style="background:#1d4f7a">▶</button></div></div>
+      <div class="line"><span class="lbl">점수</span><div class="sc">
+        <button class="m" data-act="pts" data-v="-50">-50</button><button class="p" data-act="pts" data-v="50">+50</button><button class="pp" data-act="pts" data-v="100">+100</button></div></div>
+    </div>`).join("") || `<p style="color:var(--muted)">팀이 없어요. "새 말(팀) 추가"로 반을 만들어 주세요.</p>`;
+  $("cards").querySelectorAll("button[data-act]").forEach(b => b.onclick = () => act(b.closest(".tc").dataset.id, b.dataset.act, +b.dataset.v));
+}
+
+function render() { drawBoard(); drawRank(); drawCards(); $("undo").disabled = !undoStack.length; }
+
+// ── 조작 ──
+function remember() { undoStack.push(JSON.stringify(teams)); if (undoStack.length > 30) undoStack.shift(); }
+async function act(id, a, v) {
+  const t = teams[id]; if (!t) return;
+  if (a === "del") {
+    if (!confirm(`'${t.name}' 팀을 삭제할까요?`)) return;
+    remember(); return remove(base(`teams/${id}`));
+  }
+  remember();
+  if (a === "prev") return set(base(`teams/${id}/stage`), Math.max(0, (t.stage || 0) - 1));
+  if (a === "next") return set(base(`teams/${id}/stage`), Math.min(LAST, (t.stage || 0) + 1));
+  if (a === "pts") return set(base(`teams/${id}/pts`), (t.pts || 0) + v);
+}
+$("undo").onclick = async () => {
+  const s = undoStack.pop(); if (!s) return;
+  await set(base("teams"), JSON.parse(s));
+};
+$("resetAll").onclick = async () => {
+  if (!list().length || !confirm("모든 팀을 '해방' 단계, 0점으로 되돌릴까요? (팀은 그대로 둡니다)")) return;
+  remember();
+  const upd = {}; list().forEach(t => { upd[`teams/${t.id}/stage`] = 0; upd[`teams/${t.id}/pts`] = 0; });
+  await update(base(), upd);
+};
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+$("toggle").onclick = () => { const c = $("ctrl").classList.toggle("hidden"); $("toggle").textContent = c ? "패널 보이기" : "패널 숨기기"; requestAnimationFrame(() => drawRoad(Math.max(-1, ...list().map(t => t.stage || 0)))); };
+
+// 팀 추가 창
+let pick = { avatar: AVATARS[0], color: COLORS[0] };
+function openModal() {
+  const used = list().map(t => t.color);
+  pick = { avatar: AVATARS[list().length % AVATARS.length], color: COLORS.find(c => !used.includes(c)) || COLORS[list().length % COLORS.length] };
+  $("tname").value = "";
+  const paint = () => {
+    $("avatars").innerHTML = AVATARS.map(a => `<button class="${a === pick.avatar ? "sel" : ""}" data-a="${a}">${a}</button>`).join("");
+    $("colors").innerHTML = COLORS.map(c => `<button class="${c === pick.color ? "sel" : ""}" data-c="${c}" style="background:${c}"></button>`).join("");
+    $("avatars").querySelectorAll("button").forEach(b => b.onclick = () => { pick.avatar = b.dataset.a; paint(); });
+    $("colors").querySelectorAll("button").forEach(b => b.onclick = () => { pick.color = b.dataset.c; paint(); });
+  };
+  paint(); $("modal").classList.add("open"); setTimeout(() => $("tname").focus(), 50);
+}
+$("add").onclick = openModal;
+$("cancel").onclick = () => $("modal").classList.remove("open");
+$("ok").onclick = async () => {
+  const name = $("tname").value.trim(); if (!name) { $("tname").focus(); return; }
+  remember();
+  const order = Math.max(0, ...list().map(t => (t.order ?? 0) + 1));
+  await set(push(base("teams")), { name, avatar: pick.avatar, color: pick.color, stage: 0, pts: 0, order });
+  $("modal").classList.remove("open");
+};
+$("tname").onkeydown = e => { if (e.key === "Enter") $("ok").click(); };
+
+// ── 통일한국 도착 축하 ──
+function celebrate() {
+  const cv = $("fx"), cx = cv.getContext("2d"); cv.width = innerWidth; cv.height = innerHeight;
+  const cols = ["#f3d79a", "#e3b964", "#7ad39a", "#4fc3e8", "#ff86bd", "#ffffff"];
+  const ps = Array.from({ length: 180 }, () => ({ x: innerWidth / 2, y: innerHeight / 3, vx: (Math.random() - .5) * 16, vy: Math.random() * -14 - 4, s: 4 + Math.random() * 6, c: cols[Math.floor(Math.random() * cols.length)], r: Math.random() * 6 }));
+  let f = 0;
+  (function tick() {
+    cx.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.r += .2; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); cx.restore(); });
+    if (++f < 150) requestAnimationFrame(tick); else cx.clearRect(0, 0, cv.width, cv.height);
+  })();
+}
+
+onValue(base("teams"), snap => {
+  teams = snap.val() || {};
+  const arrived = list().filter(t => (t.stage || 0) === LAST).map(t => t.id);
+  if (!firstLoad && arrived.some(id => !lastCelebrated.has(id))) celebrate();
+  lastCelebrated = new Set(arrived); firstLoad = false;
+  render();
+});
+addEventListener("resize", () => drawRoad(Math.max(-1, ...list().map(t => t.stage || 0))));
+</script>
+</body>
+</html>
