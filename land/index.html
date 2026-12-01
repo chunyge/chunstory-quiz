@@ -38,15 +38,15 @@ function render() {
     </div>
     <div class="classes">${list.length ? list.map(([k, c]) => {
       const n = countLand(c.map); const total = Object.values(n).reduce((a, b) => a + b, 0);
-      const r = c.log ? Object.keys(c.log).length : 0;
+      const r = c.rounds ? Object.keys(c.rounds).length : 0;
       const bar = TEAMS.map(t => n[t.id] ? `<span style="flex:${n[t.id]};background:${t.c}" title="${esc(t.name)} ${n[t.id]}"></span>` : "").join("");
       return `<div class="cls" data-k="${esc(k)}"><div class="nm">${esc(c.name)}</div>
         <div class="bar">${bar}</div>
-        <div class="sub">돌 ${total}개 · ${r}라운드 진행</div></div>`;
+        <div class="sub">돌 ${total}개 · ${r}라운드 마감</div></div>`;
     }).join("") : `<p class="muted">아직 학급이 없어요. 위에서 학급을 만들어 주세요.</p>`}</div>`;
   document.getElementById("add").onclick = addClasses;
   document.getElementById("nm").onkeydown = e => { if (e.key === "Enter") addClasses(); };
-  app.querySelectorAll(".cls").forEach(el => el.onclick = () => { location.href = `board.html?v=4&c=${encodeURIComponent(el.dataset.k)}`; });
+  app.querySelectorAll(".cls").forEach(el => el.onclick = () => { location.href = `board.html?v=5&c=${encodeURIComponent(el.dataset.k)}`; });
 }
 
 async function addClasses() {
@@ -59,7 +59,7 @@ async function addClasses() {
     const k = classKey(name);
     if (!k) continue;
     if (classes[k] || upd[k]) { err.textContent = `'${name}' 학급은 이미 있어요.`; return; }
-    upd[k] = { name, order: order++, map: baseMap(), created: serverTimestamp() };
+    upd[k] = { name, order: order++, map: baseMap(), start: baseMap(), created: serverTimestamp() };
   }
   await update(ref(db, "landboard"), upd);
 }
