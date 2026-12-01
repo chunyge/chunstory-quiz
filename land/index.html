@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>한반도 땅따먹기 - 학급 선택</title>
-<link rel="stylesheet" href="land.css">
+<link rel="stylesheet" href="land.css?v=3">
 </head>
 <body>
 <div class="wrap" id="app"></div>
 
 <script type="module">
 import { db, ref, get, set, update, remove, onValue, serverTimestamp, esc } from "../firebase.js";
-import { TEAMS, classKey, countLand } from "./land.js";
+import { TEAMS, classKey, countLand } from "./land.js?v=3";
 
 const app = document.getElementById("app");
 let classes = {};

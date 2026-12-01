@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>한반도 땅따먹기</title>
-<link rel="stylesheet" href="land.css">
+<link rel="stylesheet" href="land.css?v=3">
 </head>
 <body>
 <div class="game">
@@ -14,7 +14,7 @@
 
 <script type="module">
 import { db, ref, get, set, update, push, remove, onValue, serverTimestamp, esc } from "../firebase.js";
-import { TEAMS, TEAM, SPOTS, countLand, stone, boardSvg } from "./land.js";
+import { TEAMS, TEAM, SPOTS, countLand, stone, boardSvg } from "./land.js?v=3";
 
 const key = new URLSearchParams(location.search).get("c");
 const left = document.getElementById("left"), right = document.getElementById("right");
