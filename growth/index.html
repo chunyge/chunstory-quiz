@@ -21,7 +21,8 @@ input { font-family: inherit; font-size: 1.05rem; padding: 10px 12px; border-rad
 input:focus { border-color: var(--gold); }
 .serif { font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif; }
 
-.app { height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
+.app { height: 100vh; display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); }
+.app > * { min-width: 0; }
 header { display: flex; align-items: center; justify-content: space-between; padding: 1.4vh 26px .6vh; gap: 16px; }
 .brand .eyebrow { font-size: .78rem; letter-spacing: .5em; color: var(--gold); }
 .brand h1 { margin: 2px 0 0; font-size: clamp(1.6rem, 4.2vh, 2.4rem); letter-spacing: .14em; color: var(--ivory); font-weight: 700; }
