@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>한반도 땅따먹기</title>
-<link rel="stylesheet" href="land.css?v=3">
+<link rel="stylesheet" href="land.css?v=4">
 </head>
 <body>
 <div class="game">
@@ -14,7 +14,7 @@
 
 <script type="module">
 import { db, ref, get, set, update, push, remove, onValue, serverTimestamp, esc } from "../firebase.js";
-import { TEAMS, TEAM, SPOTS, countLand, stone, boardSvg } from "./land.js?v=3";
+import { TEAMS, TEAM, countLand, stone, stoneDefs, boardSvg } from "./land.js?v=4";
 
 const key = new URLSearchParams(location.search).get("c");
 const left = document.getElementById("left"), right = document.getElementById("right");
@@ -60,14 +60,14 @@ function palette() {
   const btn = (id, inner, label, sub) =>
     `<button class="pal ${brush === id ? "sel" : ""}" data-b="${id}">${inner}<span>${label}</span>${sub}</button>`;
   return `<div class="palette">
-    ${TEAMS.map(t => btn(t.id, `<svg viewBox="-34 -34 68 68">${stone(t.id, 0, 0, 28)}</svg>`, esc(t.name), `<span class="cnt">${cnt[t.id]}</span>`)).join("")}
-    ${btn("erase", `<svg viewBox="-34 -34 68 68"><circle r="28" fill="#fff" stroke="#999" stroke-width="4" stroke-dasharray="6 5"/><text y="9" text-anchor="middle" font-size="26">✕</text></svg>`, "지우개", `<span class="cnt">&nbsp;</span>`)}
+    ${TEAMS.map(t => btn(t.id, `<svg viewBox="-34 -34 68 68"><defs>${stoneDefs("p" + t.id)}</defs>${stone(t.id, 0, 0, 26, "p" + t.id)}</svg>`, esc(t.name), `<span class="cnt">${cnt[t.id]}</span>`)).join("")}
+    ${btn("erase", `<svg viewBox="-34 -34 68 68"><circle r="25" fill="none" stroke="#9fb3c8" stroke-width="3" stroke-dasharray="6 5"/><text y="9" text-anchor="middle" font-size="24" fill="#9fb3c8">✕</text></svg>`, "지우개", `<span class="cnt">&nbsp;</span>`)}
   </div>`;
 }
 
 function roundTable(r) {
   if (!r) return `<p class="muted">아직 기록한 라운드가 없어요. 아래에서 라운드를 기록하세요.</p>`;
-  const nm = id => id ? esc(TEAM[id]?.name || id) : "-";
+  const nm = id => TEAM[id] ? `<span class="who"><svg viewBox="-34 -34 68 68"><defs>${stoneDefs("r" + id)}</defs>${stone(id, 0, 0, 26, "r" + id)}</svg>${esc(TEAM[id].name)}</span>` : "-";
   return `<h3>${r.no}R${r.title ? " – " + esc(r.title) : ""}</h3>
     <table class="rd">
       <tr><td class="kind" rowspan="2">공 격</td><th>국 가</th><th>지 역</th></tr>
@@ -86,7 +86,7 @@ function drawPanel() {
   const cur = logs[logs.length - 1];
   const keep = { title: document.getElementById("rtitle")?.value };
   right.innerHTML = `
-    <div class="title"><a href="index.html">← 학급</a>${esc(room.name)}</div>
+    <div class="title"><a href="index.html?r=4">← 학급</a><div class="sub">한반도 땅따먹기</div><div class="cls-name">${esc(room.name)}</div></div>
     ${palette()}
     <p class="hint">나라를 고르고 지도의 땅을 누르면 돌이 놓여요. 다른 나라 땅을 누르면 빼앗고, 같은 나라 돌을 다시 누르면 빠져요.</p>
     <div class="tools">
@@ -96,16 +96,16 @@ function drawPanel() {
       <button id="full">⛶ 전체 화면</button>
     </div>
     ${showPower ? `<div class="panel"><table class="pw">
-      <tr><th></th><th>기본 땅</th><th>국가별 능력</th></tr>
+      <tr><th>국가</th><th>기본 땅</th><th>국가별 능력</th></tr>
       ${TEAMS.map(t => `<tr><th>${esc(t.name)}</th><td style="text-align:center">${t.base.join(", ")}</td><td>${esc(t.power)} (${esc(t.detail)})</td></tr>`).join("")}
-    </table><p class="muted" style="margin:6px 0 0;font-size:.85rem">네모 칸: 8, 9, 10, 13, 20, 25, 28</p></div>` : ""}
+    </table><p class="muted" style="margin:8px 0 0;font-size:.85rem">네모 칸(바다): 8, 9, 10, 13, 20, 25, 28</p></div>` : ""}
     <div class="panel">${roundTable(cur)}</div>
     <div class="panel">
       <h3>${(cur?.no || 0) + 1}R 기록하기</h3>
       <input id="rtitle" placeholder="라운드 제목 (예: 통일 전쟁 (가야의 경우))" style="width:100%" value="${esc(keep.title || "")}">
       <div class="rowform"><b>공격</b><select id="atkT">${teamOptions(brush !== "erase" ? brush : "")}</select><input id="atkS" type="number" min="1" max="36" placeholder="지역"></div>
       <div class="rowform"><b>방어</b><select id="defT">${teamOptions()}</select><input id="defS" type="number" min="1" max="36" placeholder="지역"></div>
-      <button id="save" style="background:#26890c;width:100%">라운드 기록 저장</button>
+      <button id="save" class="gold" style="width:100%">라운드 기록 저장</button>
     </div>
     <div class="panel"><h3>지난 기록</h3><div class="log">${logs.length ? logs.slice().reverse().map(r => `
       <div>${r.no}R ${esc(r.title || "")} — 공격 ${esc(TEAM[r.atkTeam]?.name || "-")} ${esc(r.atkSpot || "")} / 방어 ${esc(TEAM[r.defTeam]?.name || "-")} ${esc(r.defSpot || "")}
@@ -140,7 +140,7 @@ function drawPanel() {
 
 onValue(base(), snap => {
   room = snap.val();
-  if (!room) { right.innerHTML = `<div class="panel">이 학급 판을 찾지 못했어요. <a href="index.html">학급 목록으로</a></div>`; left.innerHTML = ""; return; }
+  if (!room) { right.innerHTML = `<div class="panel">이 학급 판을 찾지 못했어요. <a href="index.html?r=4">학급 목록으로</a></div>`; left.innerHTML = ""; return; }
   document.title = `${room.name} · 한반도 땅따먹기`;
   drawBoard();
   // 입력 중일 때는 패널을 다시 그리지 않음 (다른 기기에서 돌을 놓아도 입력이 지워지지 않게)

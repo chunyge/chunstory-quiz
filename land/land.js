@@ -1,32 +1,26 @@
-// 한반도 땅따먹기 공통 설정: 나라, 36개 땅, 학급 이름
-import { esc } from "../firebase.js";
+// 한반도 땅따먹기 공통 설정: 나라, 36개 땅, 지도 그리기
+import { MAP_W, MAP_H, SPOTS, LAND_D, RIVER_D, GRAT_D, LABELS } from "./basemap.js?v=4";
+export { MAP_W, MAP_H, SPOTS };
+
+export function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 
 // 나라 (모둠) — 기본 땅과 능력은 수업 자료의 '모둠별 국가' 표 그대로
+// hi: 돌 윗면 밝은색, c: 본색, lo: 그늘색, ink: 글자색
 export const TEAMS = [
-  { id: "goguryeo", name: "고구려", ch: "고", fill: "#d9c2ec", line: "#7b4a1e", ink: "#c0392b",
+  { id: "goguryeo", name: "고구려", ch: "고", hi: "#e7cff5", c: "#9b6bbf", lo: "#4d2a66", ink: "#fff",
     base: [25, 26, 27], power: "추가 공격력", detail: "추가 공격 1회 가능" },
-  { id: "baekje", name: "백제", ch: "백", fill: "#4cc3d9", line: "#17879c", ink: "#ffffff",
+  { id: "baekje", name: "백제", ch: "백", hi: "#c9f3fb", c: "#2aa8c4", lo: "#0d5566", ink: "#fff",
     base: [16, 17, 18], power: "해상 공격력", detail: "네모난 곳은 점프 점령 가능" },
-  { id: "silla", name: "신라", ch: "신", fill: "#f3ee5d", line: "#b8b000", ink: "#7a6a00",
+  { id: "silla", name: "신라", ch: "신", hi: "#fff6c4", c: "#e2b92f", lo: "#8a6608", ink: "#4a3500",
     base: [1, 2, 3], power: "돌파 공격력", detail: "홀수 번호 점프 공격 가능, 네모 제외" },
-  { id: "goryeo", name: "고려", ch: "고", fill: "#1f1f1f", line: "#000000", ink: "#ffffff",
+  { id: "goryeo", name: "고려", ch: "려", hi: "#8a8f96", c: "#33373d", lo: "#0b0c0e", ink: "#fff",
     base: [4, 5, 6], power: "추가 방어력", detail: "1곳 방어 무료 or 추가 방어 1회 가능" },
-  { id: "joseon", name: "조선", ch: "조", fill: "#ffd3d3", line: "#222222", ink: "#222222",
+  { id: "joseon", name: "조선", ch: "조", hi: "#ffe3e6", c: "#e0828f", lo: "#8c3440", ink: "#fff",
     base: [33, 34, 35], power: "돌파 공격력", detail: "짝수 번호 점프 공격 가능, 네모 제외" }
 ];
 export const TEAM = Object.fromEntries(TEAMS.map(t => [t.id, t]));
-
-// 36개 땅의 위치 (map.png 1314×1490 픽셀 기준). sq = 네모(바다) 칸
-export const MAP_W = 1314, MAP_H = 1490;
-export const SPOTS = {
-  1: [1043, 1107], 2: [1080, 1046], 3: [1068, 1177], 4: [992, 1200], 5: [962, 1146], 6: [921, 1200],
-  7: [927, 1264], 8: [815, 1301, "sq"], 9: [767, 1424, "sq"], 10: [1270, 958, "sq"], 11: [833, 1198],
-  12: [868, 1140], 13: [815, 1012, "sq"], 14: [962, 1057], 15: [891, 1094], 16: [880, 1035],
-  17: [939, 975], 18: [845, 928], 19: [1010, 952], 20: [956, 852, "sq"], 21: [779, 875],
-  22: [714, 833], 23: [702, 750], 24: [927, 657], 25: [1058, 568, "sq"], 26: [603, 589],
-  27: [691, 539], 28: [207, 816, "sq"], 29: [278, 527], 30: [396, 362], 31: [620, 256],
-  32: [991, 374], 33: [873, 214], 34: [974, 72], 35: [691, 67], 36: [1187, 326]
-};
 
 // 학급 이름 → Firebase 키 (. # $ [ ] / 와 공백 정리)
 export function classKey(name) {
@@ -39,24 +33,68 @@ export function countLand(map = {}) {
   return c;
 }
 
-// 돌 하나 (SVG)
-export function stone(team, x, y, r = 30) {
-  const t = TEAM[team];
-  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${t.fill}" stroke="${t.line}" stroke-width="${r / 6}"/>
-    <text x="${x}" y="${y + r * 0.38}" text-anchor="middle" font-size="${r * 1.05}" font-weight="900" fill="${t.ink}">${esc(t.ch)}</text>`;
+// 돌 광택(그라디언트)·그림자 정의 — 돌을 그리는 SVG마다 한 번 넣음
+export function stoneDefs(prefix = "s") {
+  return TEAMS.map(t => `<radialGradient id="${prefix}-${t.id}" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="${t.hi}"/><stop offset=".45" stop-color="${t.c}"/><stop offset="1" stop-color="${t.lo}"/></radialGradient>`).join("") +
+    `<filter id="${prefix}-sh" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#000" flood-opacity=".45"/></filter>`;
 }
 
-// 지도 + 돌. map = { 번호: 나라id }
+// 돌 하나
+export function stone(team, x, y, r = 24, prefix = "s") {
+  const t = TEAM[team];
+  return `<g filter="url(#${prefix}-sh)"><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${prefix}-${t.id})"/></g>
+    <ellipse cx="${x - r * .28}" cy="${y - r * .42}" rx="${r * .42}" ry="${r * .2}" fill="#fff" opacity=".35"/>
+    <text x="${x}" y="${y + r * .36}" text-anchor="middle" font-size="${r * 1.0}" font-weight="800" fill="${t.ink}"
+      font-family="'Noto Serif KR','Nanum Myeongjo','Batang',serif">${esc(t.ch)}</text>`;
+}
+
+const MAP_CSS = `
+  .sea{fill:url(#seaGrad)} .grat{fill:none;stroke:#9cc3d8;stroke-width:1;opacity:.18;stroke-dasharray:2 6}
+  .land{fill:url(#landGrad);stroke:#b9a374;stroke-width:1.6;filter:url(#landSh)}
+  .river{fill:none;stroke:#7fb2cc;stroke-width:2.2;stroke-linecap:round;opacity:.9}
+  .lbl-land{font:700 46px 'Noto Serif KR','Nanum Myeongjo','Batang',serif;fill:#a48a5a;opacity:.38;letter-spacing:14px;text-anchor:middle}
+  .lbl-sea{font:italic 600 30px 'Noto Serif KR','Nanum Myeongjo','Batang',serif;fill:#cfe6f2;opacity:.45;letter-spacing:10px;text-anchor:middle}
+  .isle{fill:#efe4cb;stroke:#b9a374;stroke-width:1.2} .peak{fill:#ffffff;stroke:#8f7a52;stroke-width:1.5}
+  .num-land{fill:#fffaf0;stroke:#8a6a3a;stroke-width:2.2}
+  .num-sea{fill:rgba(255,255,255,.12);stroke:#d6ecf7;stroke-width:2;stroke-dasharray:5 4}
+  .num{font:700 17px 'Pretendard','Malgun Gothic',sans-serif;text-anchor:middle}
+  .num.l{fill:#5a4320} .num.s{fill:#e8f5fb}
+  .own-num{font:800 15px 'Pretendard','Malgun Gothic',sans-serif;text-anchor:middle;fill:#3b2a12;paint-order:stroke;stroke:#fffaf0;stroke-width:4}
+  .spot.can{cursor:pointer} .spot.can:hover .hit{fill:rgba(255,214,120,.28)}
+  .last{fill:none;stroke:#ffd36a;stroke-width:4;stroke-dasharray:8 6}
+`;
+
+// 지도 + 땅 표식 + 돌. map = { s번호: 나라id }
 export function boardSvg(map = {}, clickable = false, lastSpot = null) {
-  const marks = Object.entries(SPOTS).map(([no, [x, y]]) => {
+  const marks = Object.entries(SPOTS).map(([no, [x, y, sq]]) => {
     const owner = map?.["s" + no];
+    const mark = sq
+      ? `<rect class="num-sea" x="${x - 17}" y="${y - 17}" width="34" height="34" rx="7"/>`
+      : `<circle class="num-land" cx="${x}" cy="${y}" r="16"/>`;
     return `<g class="spot${clickable ? " can" : ""}" data-no="${no}">
-      <circle class="hit" cx="${x}" cy="${y}" r="40" fill="transparent"/>
-      ${owner ? stone(owner, x, y) : ""}
-      ${owner ? `<text x="${x}" y="${y - 36}" text-anchor="middle" font-size="22" font-weight="900" fill="#e67e22" stroke="#fff" stroke-width="5" paint-order="stroke">${no}</text>` : ""}
-      ${String(lastSpot) === no ? `<circle cx="${x}" cy="${y}" r="42" fill="none" stroke="#e21b3c" stroke-width="6" stroke-dasharray="10 6"/>` : ""}
+      <circle class="hit" cx="${x}" cy="${y}" r="30" fill="transparent"/>
+      ${owner ? stone(owner, x, y, 22) + `<text class="own-num" x="${x}" y="${y - 28}">${no}</text>`
+              : mark + `<text class="num ${sq ? "s" : "l"}" x="${x}" y="${y + 6}">${no}</text>`}
+      ${String(lastSpot) === no ? `<circle class="last" cx="${x}" cy="${y}" r="32"/>` : ""}
     </g>`;
   }).join("");
   return `<svg class="board" viewBox="0 0 ${MAP_W} ${MAP_H}" xmlns="http://www.w3.org/2000/svg">
-    <image href="map.png" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/>${marks}</svg>`;
+    <defs>
+      <style>${MAP_CSS}</style>
+      <linearGradient id="seaGrad" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#1d4a66"/><stop offset="1" stop-color="#0d2a40"/></linearGradient>
+      <linearGradient id="landGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9dcbc"/><stop offset="1" stop-color="#f5eedb"/></linearGradient>
+      <filter id="landSh" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#04131f" flood-opacity=".55"/></filter>
+      <clipPath id="frame"><rect width="${MAP_W}" height="${MAP_H}" rx="22"/></clipPath>
+      ${stoneDefs("s")}
+    </defs>
+    <g clip-path="url(#frame)">
+      <rect class="sea" width="${MAP_W}" height="${MAP_H}"/>
+      <path class="grat" d="${GRAT_D}"/>
+      <path class="land" d="${LAND_D}"/>
+      <path class="river" d="${RIVER_D}"/>
+      ${LABELS}
+    </g>
+    ${marks}
+  </svg>`;
 }
