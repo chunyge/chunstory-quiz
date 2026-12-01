@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>한반도 땅따먹기</title>
+<title>전쟁과 평화</title>
 <link rel="stylesheet" href="land.css?v=5">
 </head>
 <body>
@@ -123,7 +123,7 @@ function roundPanel() {
 
 function drawPanel() {
   right.innerHTML = `
-    <div class="title"><a href="index.html?r=4">← 학급</a><div class="sub">한반도 땅따먹기</div><div class="cls-name">${esc(room.name)}</div></div>
+    <div class="title"><a href="index.html?r=4">← 학급</a><div class="sub">전쟁과 평화</div><div class="cls-name">${esc(room.name)}</div></div>
     ${palette()}
     <p class="hint">나라를 고르고 지도의 땅을 누르면 돌이 놓여요. 다른 나라 땅을 누르면 빼앗고, 같은 나라 돌을 다시 누르면 빠져요.</p>
     <div class="tools">
@@ -163,7 +163,7 @@ function drawPanel() {
 onValue(base(), snap => {
   room = snap.val();
   if (!room) { right.innerHTML = `<div class="panel">이 학급 판을 찾지 못했어요. <a href="index.html?r=4">학급 목록으로</a></div>`; left.innerHTML = ""; return; }
-  document.title = `${room.name} · 한반도 땅따먹기`;
+  document.title = `${room.name} · 전쟁과 평화`;
   drawBoard();
   drawPanel();
 });

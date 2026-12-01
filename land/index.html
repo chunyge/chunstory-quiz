@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>한반도 땅따먹기 - 학급 선택</title>
+<title>전쟁과 평화 - 학급 선택</title>
 <link rel="stylesheet" href="land.css?v=5">
 </head>
 <body>
@@ -25,7 +25,7 @@ function baseMap() {
 function render() {
   const list = Object.entries(classes).sort((a, b) => (a[1].order ?? 0) - (b[1].order ?? 0) || a[1].name.localeCompare(b[1].name, "ko"));
   app.innerHTML = `
-    <div class="hero"><h1>한반도 땅따먹기</h1><div class="rule"></div>
+    <div class="hero"><h1>전쟁과 평화</h1><div class="rule"></div>
       <p class="muted">학급을 고르면 그 학급의 게임판이 열려요. 학급마다 판이 따로 저장되어 다음 시간에 이어서 할 수 있어요.</p></div>
     <div class="card">
       <b style="color:var(--gold2)">학급 추가</b>

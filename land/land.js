@@ -1,4 +1,4 @@
-// 한반도 땅따먹기 공통 설정: 나라, 36개 땅, 지도 그리기
+// 전쟁과 평화 공통 설정: 나라, 36개 땅, 지도 그리기
 import { MAP_W, MAP_H, SPOTS, LAND_D, RIVER_D, GRAT_D, LABELS } from "./basemap.js?v=4";
 export { MAP_W, MAP_H, SPOTS };
 
