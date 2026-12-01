@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>춘스토리 땅따먹기 - 참가</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script type="module">
+import { db, ref, get, set, push, onValue, serverTimestamp, CHOICES, esc } from "../firebase.js";
+import { TEAMS, TEAM, mapSvg, countLand, LAND_CSS } from "./land.js";
+
+document.head.insertAdjacentHTML("beforeend", `<style>${LAND_CSS}
+.tpick { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0; }
+.tpick button { font-size:1.3rem; padding:16px 8px; }
+.tpick button.sel { outline:5px solid #222; }
+</style>`);
+
+const app = document.getElementById("app");
+let pin = null, me = null, myName = "", myTeam = "", room = null;
+
+function store(k, v) { try { sessionStorage.setItem(k, v); } catch {} }
+function load(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
+
+// ── 1. PIN, 별명, 나라 고르기 ──
+function showJoin(msg = "", pickedTeam = "") {
+  app.innerHTML = `
+    <div class="center"><h1>춘스토리 땅따먹기</h1></div>
+    <div class="card">
+      <input id="pin" inputmode="numeric" maxlength="4" placeholder="PIN 번호 4자리" value="${esc(load("lpin") || "")}">
+      <input id="name" maxlength="12" placeholder="별명 (실명 말고 별명!)">
+      <p style="margin:6px 0 0;font-weight:bold">우리 모둠 나라</p>
+      <div class="tpick">${TEAMS.map(t => `<button data-t="${t.id}" class="${t.id === pickedTeam ? "sel" : ""}" style="background:${t.color}">${esc(t.mark)} ${esc(t.name)}</button>`).join("")}</div>
+      <button class="btn-main" id="go">입장</button>
+      <p style="color:#e21b3c;font-weight:bold">${esc(msg)}</p>
+    </div>`;
+  let team = pickedTeam;
+  app.querySelectorAll(".tpick button").forEach(b => b.onclick = () => {
+    team = b.dataset.t;
+    app.querySelectorAll(".tpick button").forEach(x => x.classList.toggle("sel", x === b));
+  });
+  document.getElementById("go").onclick = () => join(team);
+}
+
+async function join(team) {
+  const p = document.getElementById("pin").value.trim();
+  const n = document.getElementById("name").value.trim();
+  if (!/^\d{4}$/.test(p)) return showJoin("PIN은 숫자 4자리예요.", team);
+  if (!n) return showJoin("별명을 입력하세요.", team);
+  if (!TEAM[team]) return showJoin("우리 모둠 나라를 골라 주세요.", team);
+  const st = await get(ref(db, `land/${p}/state`));
+  if (!st.exists()) return showJoin("그 PIN의 방이 없어요. 번호를 확인하세요.", team);
+  if (st.val() === "end") return showJoin("이미 끝난 게임이에요.", team);
+  const r = push(ref(db, `land/${p}/players`));
+  await set(r, { name: n, team, score: 0, last: 0 });
+  pin = p; me = r.key; myName = n; myTeam = team;
+  store("lpin", p); store("lme", me); store("lname", n); store("lteam", team);
+  listen();
+}
+
+function listen() {
+  onValue(ref(db, `land/${pin}`), snap => { room = snap.val(); render(); });
+}
+
+function head() {
+  const t = TEAM[myTeam];
+  const land = room ? countLand(room.map || {})[myTeam] : 0;
+  return `<div class="topbar" style="background:${t.color};border-radius:12px;padding:10px 14px">
+    <span>${esc(t.mark)} ${esc(t.name)} · ${esc(myName)}</span><span>땅 ${land}칸 · ${room?.players?.[me]?.score || 0}점</span></div>`;
+}
+
+function render() {
+  if (!room) return showJoin("방이 사라졌어요.");
+  if (!room.players?.[me]) return showJoin("다시 입장해 주세요.");
+  myTeam = room.players[me].team;
+  const H = head();
+  if (room.state === "lobby") {
+    app.innerHTML = H + `<div class="center result"><p class="big">입장 완료!</p><p>선생님 화면에 내 별명이 보이나요?<br>선생님이 시작할 때까지 기다려요.</p></div>`;
+  } else if (room.state === "question") {
+    const i = room.qIndex, q = room.questions[i];
+    if (room.answers?.[i]?.[me]) {
+      app.innerHTML = H + `<div class="center result"><p class="big">제출 완료</p><p>다른 친구들을 기다리는 중...</p></div>`;
+      return;
+    }
+    app.innerHTML = H + `
+      <p class="center" style="font-weight:bold">${i + 1}번. ${esc(q.q)}</p>
+      <div class="pad">${q.options.map((o, k) => `
+        <button data-k="${k}" style="background:${CHOICES[k].color}"><span class="shape">${CHOICES[k].shape}</span>${esc(o)}</button>`).join("")}</div>`;
+    app.querySelectorAll(".pad button").forEach(b => b.onclick = () => answer(i, +b.dataset.k));
+  } else if (room.state === "reveal") {
+    const i = room.qIndex, mine = room.answers?.[i]?.[me];
+    const right = mine && mine.choice === room.correct;
+    const rank = (room.roundRank || []).findIndex(r => r.team === myTeam) + 1;
+    const willPick = (room.queue || []).includes(myTeam);
+    app.innerHTML = H + `
+      <div class="center result ${right ? "ok" : "no"}">
+        <p class="big">${right ? "정답! ✔" : mine ? "아쉬워요 ✘" : "시간 초과 ⏰"}</p>
+        <p style="font-size:1.4rem">+${room.players?.[me]?.last || 0}점</p>
+        <p>이번 문제 우리 나라 ${rank ? rank + "등" : "-"}${willPick ? " · <b>땅을 고를 수 있어요!</b>" : ""}</p>
+      </div>`;
+  } else if (room.state === "claim") {
+    const turn = (room.queue || [])[0];
+    const mine = turn === myTeam;
+    app.innerHTML = H + `
+      <div class="center result" style="background:${turn ? TEAM[turn].color : "#46178f"}">
+        <p class="big">${!turn ? "땅 고르기 끝!" : mine ? "우리 나라 차례!" : esc(TEAM[turn].name) + " 차례"}</p>
+        <p>${mine ? "모둠원과 상의해서 차지할 땅을 선생님께 외치세요!" : "선생님 화면을 보세요."}</p>
+      </div>
+      ${mapSvg(room.map || {})}`;
+  } else if (room.state === "end") {
+    const land = countLand(room.map || {});
+    const st = TEAMS.map(t => ({ ...t, land: land[t.id], pts: room.teamPts?.[t.id] || 0 })).sort((a, b) => b.land - a.land || b.pts - a.pts);
+    const r = st.findIndex(s => s.id === myTeam) + 1;
+    app.innerHTML = H + `<div class="center result"><p class="big">우리 나라 최종 ${r}등</p><p>땅 ${land[myTeam]}칸</p><p>수고했어요!</p></div>${mapSvg(room.map || {})}`;
+  }
+}
+
+async function answer(i, k) {
+  app.querySelectorAll(".pad button").forEach(b => b.disabled = true);
+  await set(ref(db, `land/${pin}/answers/${i}/${me}`), { choice: k, at: serverTimestamp() });
+}
+
+// 새로고침해도 같은 방으로 돌아오기
+if (load("lpin") && load("lme")) {
+  pin = load("lpin"); me = load("lme"); myName = load("lname") || ""; myTeam = load("lteam") || "";
+  get(ref(db, `land/${pin}/players/${me}`)).then(s => s.exists() ? listen() : showJoin());
+} else showJoin();
+</script>
+</body>
+</html>
