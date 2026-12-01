@@ -83,3 +83,11 @@ table.pw th { color: var(--gold2); font-weight: 700; white-space: nowrap; }
 .log div { padding: 7px 0; border-bottom: 1px dashed var(--line); }
 .log a { color: #e3828f; text-decoration: none; margin-left: 6px; }
 @media (max-width: 900px) { .game { grid-template-columns: 1fr; height: auto; } .board { height: auto; width: 100%; } }
+.cls { position: relative; }
+.cls .del {
+  position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  background: transparent; border: 1px solid transparent; color: var(--muted); font-size: .95rem; opacity: 0; transition: opacity .15s;
+}
+.cls:hover .del { opacity: 1; }
+.cls .del:hover { border-color: #e3828f; color: #e3828f; background: #2a1419; }
+@media (hover: none) { .cls .del { opacity: 1; } }

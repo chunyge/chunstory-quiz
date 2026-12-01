@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>한반도 땅따먹기 - 학급 선택</title>
-<link rel="stylesheet" href="land.css?v=4">
+<link rel="stylesheet" href="land.css?v=5">
 </head>
 <body>
 <div class="wrap" id="app"></div>
@@ -40,12 +40,18 @@ function render() {
       const n = countLand(c.map); const total = Object.values(n).reduce((a, b) => a + b, 0);
       const r = c.rounds ? Object.keys(c.rounds).length : 0;
       const bar = TEAMS.map(t => n[t.id] ? `<span style="flex:${n[t.id]};background:${t.c}" title="${esc(t.name)} ${n[t.id]}"></span>` : "").join("");
-      return `<div class="cls" data-k="${esc(k)}"><div class="nm">${esc(c.name)}</div>
+      return `<div class="cls" data-k="${esc(k)}"><button class="del" data-del="${esc(k)}" title="학급 삭제">✕</button><div class="nm">${esc(c.name)}</div>
         <div class="bar">${bar}</div>
         <div class="sub">돌 ${total}개 · ${r}라운드 마감</div></div>`;
     }).join("") : `<p class="muted">아직 학급이 없어요. 위에서 학급을 만들어 주세요.</p>`}</div>`;
   document.getElementById("add").onclick = addClasses;
   document.getElementById("nm").onkeydown = e => { if (e.key === "Enter") addClasses(); };
+  app.querySelectorAll(".del").forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    const c = classes[b.dataset.del]; if (!c) return;
+    if (!confirm(`'${c.name}' 학급을 삭제할까요?\n게임판과 라운드 기록이 모두 지워지고 되돌릴 수 없어요.`)) return;
+    await remove(ref(db, `landboard/${b.dataset.del}`));
+  });
   app.querySelectorAll(".cls").forEach(el => el.onclick = () => { location.href = `board.html?v=5&c=${encodeURIComponent(el.dataset.k)}`; });
 }
 
