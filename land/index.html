@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>전쟁과 평화 - 학급 선택</title>
-<link rel="stylesheet" href="land.css?v=5">
+<link rel="stylesheet" href="land.css?v=6">
 </head>
 <body>
 <div class="wrap" id="app"></div>
 
 <script type="module">
 import { db, ref, get, set, update, remove, onValue, serverTimestamp, esc } from "../firebase.js";
-import { TEAMS, classKey, countLand } from "./land.js?v=4";
+import { TEAMS, classKey, countLand } from "./land.js?v=6";
 
 const app = document.getElementById("app");
 let classes = {};
@@ -52,7 +52,7 @@ function render() {
     if (!confirm(`'${c.name}' 학급을 삭제할까요?\n게임판과 라운드 기록이 모두 지워지고 되돌릴 수 없어요.`)) return;
     await remove(ref(db, `landboard/${b.dataset.del}`));
   });
-  app.querySelectorAll(".cls").forEach(el => el.onclick = () => { location.href = `board.html?v=5&c=${encodeURIComponent(el.dataset.k)}`; });
+  app.querySelectorAll(".cls").forEach(el => el.onclick = () => { location.href = `board.html?v=6&c=${encodeURIComponent(el.dataset.k)}`; });
 }
 
 async function addClasses() {

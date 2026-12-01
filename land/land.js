@@ -1,5 +1,5 @@
 // 전쟁과 평화 공통 설정: 나라, 36개 땅, 지도 그리기
-import { MAP_W, MAP_H, SPOTS, LAND_D, RIVER_D, GRAT_D, LABELS } from "./basemap.js?v=4";
+import { MAP_W, MAP_H, SPOTS, LAND_D, RIVER_D, GRAT_D, LABELS } from "./basemap.js?v=6";
 export { MAP_W, MAP_H, SPOTS };
 
 export function esc(s) {
@@ -56,27 +56,32 @@ const MAP_CSS = `
   .lbl-land{font:700 46px 'Noto Serif KR','Nanum Myeongjo','Batang',serif;fill:#a48a5a;opacity:.38;letter-spacing:14px;text-anchor:middle}
   .lbl-sea{font:italic 600 30px 'Noto Serif KR','Nanum Myeongjo','Batang',serif;fill:#cfe6f2;opacity:.45;letter-spacing:10px;text-anchor:middle}
   .isle{fill:#efe4cb;stroke:#b9a374;stroke-width:1.2} .peak{fill:#ffffff;stroke:#8f7a52;stroke-width:1.5}
-  .num-land{fill:#fffaf0;stroke:#8a6a3a;stroke-width:2.2}
-  .num-sea{fill:rgba(255,255,255,.12);stroke:#d6ecf7;stroke-width:2;stroke-dasharray:5 4}
-  .num{font:700 17px 'Pretendard','Malgun Gothic',sans-serif;text-anchor:middle}
+  .num-land{fill:#fffaf0;stroke:#8a6a3a;stroke-width:3}
+  .num-sea{fill:rgba(255,255,255,.14);stroke:#d6ecf7;stroke-width:3;stroke-dasharray:7 5}
+  .num-sq-land{fill:#fffaf0;stroke:#8a6a3a;stroke-width:3;stroke-dasharray:7 5}
+  .num{font:800 24px 'Pretendard','Malgun Gothic',sans-serif;text-anchor:middle}
   .num.l{fill:#5a4320} .num.s{fill:#e8f5fb}
-  .own-num{font:800 15px 'Pretendard','Malgun Gothic',sans-serif;text-anchor:middle;fill:#3b2a12;paint-order:stroke;stroke:#fffaf0;stroke-width:4}
+  .own-num{font:800 14px 'Pretendard','Malgun Gothic',sans-serif;text-anchor:middle;fill:#3b2a12}
+  .badge{fill:#fffaf0;stroke:#8a6a3a;stroke-width:1.5}
   .spot.can{cursor:pointer} .spot.can:hover .hit{fill:rgba(255,214,120,.28)}
-  .last{fill:none;stroke:#ffd36a;stroke-width:4;stroke-dasharray:8 6}
+  .last{fill:none;stroke:#ffd36a;stroke-width:5;stroke-dasharray:9 6}
 `;
+
+// 네모 칸 가운데 육지에 있는 칸 (8, 25)
+const onLand = no => ["8", "25"].includes(String(no));
 
 // 지도 + 땅 표식 + 돌. map = { s번호: 나라id }
 export function boardSvg(map = {}, clickable = false, lastSpot = null) {
   const marks = Object.entries(SPOTS).map(([no, [x, y, sq]]) => {
     const owner = map?.["s" + no];
     const mark = sq
-      ? `<rect class="num-sea" x="${x - 17}" y="${y - 17}" width="34" height="34" rx="7"/>`
-      : `<circle class="num-land" cx="${x}" cy="${y}" r="16"/>`;
+      ? `<rect class="${onLand(no) ? "num-sq-land" : "num-sea"}" x="${x - 24}" y="${y - 24}" width="48" height="48" rx="9"/>`
+      : `<circle class="num-land" cx="${x}" cy="${y}" r="25"/>`;
     return `<g class="spot${clickable ? " can" : ""}" data-no="${no}">
-      <circle class="hit" cx="${x}" cy="${y}" r="30" fill="transparent"/>
-      ${owner ? stone(owner, x, y, 22) + `<text class="own-num" x="${x}" y="${y - 28}">${no}</text>`
-              : mark + `<text class="num ${sq ? "s" : "l"}" x="${x}" y="${y + 6}">${no}</text>`}
-      ${String(lastSpot) === no ? `<circle class="last" cx="${x}" cy="${y}" r="32"/>` : ""}
+      <circle class="hit" cx="${x}" cy="${y}" r="34" fill="transparent"/>
+      ${owner ? stone(owner, x, y, 31) + `<circle class="badge" cx="${x + 24}" cy="${y - 24}" r="12"/><text class="own-num" x="${x + 24}" y="${y - 19}">${no}</text>`
+              : mark + `<text class="num ${sq && !onLand(no) ? "s" : "l"}" x="${x}" y="${y + 8}">${no}</text>`}
+      ${String(lastSpot) === no ? `<circle class="last" cx="${x}" cy="${y}" r="37"/>` : ""}
     </g>`;
   }).join("");
   return `<svg class="board" viewBox="0 0 ${MAP_W} ${MAP_H}" xmlns="http://www.w3.org/2000/svg">

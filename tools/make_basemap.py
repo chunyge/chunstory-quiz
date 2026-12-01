@@ -3,7 +3,7 @@
 """
 import math, json, sys
 
-L0, L1, B0, B1, K = 120.0, 133.0, 32.6, 46.3, 80
+L0, L1, B0, B1, K = 120.1, 133.0, 33.0, 45.1, 80
 merc = lambda la: math.degrees(math.log(math.tan(math.pi / 4 + math.radians(la) / 2)))
 W = (L1 - L0) * K
 H = (merc(B1) - merc(B0)) * K
@@ -89,7 +89,7 @@ def txt(lo, la, s, cls):
     x, y = P(lo, la); return f'<text class="{cls}" x="{x:.0f}" y="{y:.0f}">{s}</text>'
 
 ux, uy = P(130.87, 37.5); dx, dy = P(131.87, 37.24); bx, by = P(128.08, 42.0)
-labels = (txt(126.9, 44.25, "만 주", "lbl-land") + txt(127.35, 38.55, "", "lbl-land") +
+labels = (txt(124.0, 44.35, "만 주", "lbl-land") + txt(127.35, 38.55, "", "lbl-land") +
           txt(124.1, 36.6, "서 해", "lbl-sea") + txt(131.2, 40.0, "동 해", "lbl-sea") +
           txt(127.2, 33.0, "", "lbl-sea"))
 deco = (f'<circle cx="{ux:.1f}" cy="{uy:.1f}" r="5" class="isle"/><circle cx="{dx:.1f}" cy="{dy:.1f}" r="3" class="isle"/>'
@@ -97,13 +97,43 @@ deco = (f'<circle cx="{ux:.1f}" cy="{uy:.1f}" r="5" class="isle"/><circle cx="{d
 
 # 36개 땅 (경위도) — 수업 PPT 번호 배치를 따름. sq = 네모(바다) 칸
 SP = {1:(128.95,36.12),2:(129.3,36.62),3:(129.3,35.7),4:(128.85,35.3),5:(128.42,35.84),6:(128.2,35.35),
- 7:(127.8,35.0),8:(127.55,34.2,"sq"),9:(126.95,33.12,"sq"),10:(130.35,37.62,"sq"),11:(127.35,35.4),
+ 7:(127.8,35.0),8:(127.45,34.76,"sq"),9:(127.2,33.48,"sq"),10:(130.35,37.62,"sq"),11:(127.35,35.4),
  12:(127.55,35.76),13:(125.95,36.85,"sq"),14:(128.3,36.57),15:(127.86,36.3),16:(127.5,36.72),17:(128.0,37.25),
  18:(127.05,37.58),19:(128.62,37.52),20:(129.1,38.75,"sq"),21:(126.55,38.0),22:(125.95,38.35),23:(125.75,39.02),
- 24:(127.5,39.95),25:(130.15,41.45,"sq"),26:(124.85,40.55),27:(125.95,41.22),28:(120.75,38.6,"sq"),
- 29:(122.45,40.95),30:(123.4,41.85),31:(125.3,43.5),32:(129.5,42.9),33:(128.4,43.65),34:(129.6,44.75),
- 35:(126.6,45.6),36:(131.9,43.25)}
-spots = {k: [round(P(v[0], v[1])[0]), round(P(v[0], v[1])[1])] + (["sq"] if len(v) > 2 else []) for k, v in SP.items()}
+ 24:(127.5,39.95),25:(129.42,41.55,"sq"),26:(124.85,40.55),27:(125.95,41.22),28:(120.75,38.6,"sq"),
+ 29:(122.45,40.95),30:(123.4,41.85),31:(125.3,43.5),32:(129.5,42.9),33:(128.4,43.65),34:(129.6,44.35),
+ 35:(126.4,44.55),36:(131.9,43.25)}
+ONLAND = {8, 25}          # 네모 칸이지만 육지에 두는 칸
+MIN_D = 74                # 땅 중심 사이 최소 간격(px)
+def inside(pt, poly):
+    x, y = pt; c = False
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i], poly[i - 1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-12) + x1:
+            c = not c
+    return c
+LANDPOLY = [P(*p) for p in CONT]
+pos = {k: list(P(v[0], v[1])) for k, v in SP.items()}
+want_land = {k: (len(SP[k]) == 2 or k in ONLAND) for k in SP}
+for _ in range(400):
+    moved = False
+    ks = list(pos)
+    for i, a in enumerate(ks):
+        for b in ks[i + 1:]:
+            dx = pos[b][0] - pos[a][0]; dy = pos[b][1] - pos[a][1]; d = math.hypot(dx, dy) or 0.01
+            if d >= MIN_D: continue
+            push = (MIN_D - d) / 2 * 0.5; ux, uy = dx / d, dy / d
+            for k, sgn in ((a, -1), (b, 1)):
+                nx, ny = pos[k][0] + sgn * ux * push, pos[k][1] + sgn * uy * push
+                # 만주·연해주처럼 대륙 안이면 OK. 제주는 별도 섬이라 육지 판정은 대륙 다각형 기준
+                if inside((nx, ny), LANDPOLY) == want_land[k] or k in (9,):
+                    pos[k] = [nx, ny]; moved = True
+    if not moved: break
+spots = {k: [round(v[0]), round(v[1])] + (["sq"] if len(SP[k]) > 2 else []) for k, v in pos.items()}
+close = sorted((round(math.hypot(pos[a][0]-pos[b][0], pos[a][1]-pos[b][1])), a, b) for i, a in enumerate(pos) for b in list(pos)[i+1:])[:6]
+print("가장 가까운 땅:", close, file=sys.stderr)
+bad = [k for k in pos if inside(pos[k], LANDPOLY) != want_land[k] and k != 9]
+print("육지/바다 어긋남:", bad, file=sys.stderr)
 
 out = f"""// 자동 생성: tools/make_basemap.py — 직접 고치지 말고 생성기를 고쳐 다시 만드세요.
 export const MAP_W = {W:.0f}, MAP_H = {H:.0f};
