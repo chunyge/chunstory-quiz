@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>작품 가져오기 · 춘쌤의 한국사 박물관</title>
+<style>
+body { margin: 0; font-family: "Pretendard", "Malgun Gothic", sans-serif; background: #1b120c; color: #f6efe0; display: grid; place-items: center; height: 100vh; }
+.box { width: min(560px, 92vw); background: #2a1b12; border: 1px solid #6b4a2a; padding: 24px; border-radius: 8px; }
+h1 { margin: 0 0 10px; color: #f3d79a; font-size: 1.4rem; }
+.bar { height: 10px; background: #120b07; border-radius: 6px; overflow: hidden; margin: 14px 0; } .bar span { display: block; height: 100%; width: 0; background: #e0b45a; }
+#log { font-size: .85rem; color: #cbb595; }
+</style>
+</head>
+<body>
+<div class="box"><h1>작품 가져오기</h1><p>패들렛에서 보내 주는 작품 사진을 박물관 저장소에 넣는 중이에요. 이 창을 닫지 마세요.</p>
+<div class="bar"><span id="bar"></span></div><div id="log">대기 중…</div></div>
+<script type="module">
+import { db, ref, set, update } from "../firebase.js";
+const log = document.getElementById("log"), bar = document.getElementById("bar");
+let done = 0;
+async function shrink(blob, max, q) {
+  const img = await createImageBitmap(blob);
+  const s = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", q);
+}
+addEventListener("message", async e => {
+  if (e.origin !== "https://padlet.com" || !e.data || e.data.type !== "mm-file") return;
+  const { name, meta, buf, total } = e.data;
+  try {
+    const blob = new Blob([buf], { type: "image/jpeg" });
+    const id = name.replace(/\.jpg$/i, "").replace(/[.#$\[\]\/]/g, "_");
+    const thumb = await shrink(blob, 480, .78), full = await shrink(blob, 1280, .82);
+    await update(ref(db, "museum"), {
+      [`list/${id}`]: { cls: meta.cls, nation: meta.nation, post: meta.post, idx: meta.idx },
+      [`thumb/${id}`]: thumb, [`full/${id}`]: full
+    });
+    done++; bar.style.width = (done / total * 100) + "%"; log.textContent = `${done} / ${total} 저장됨`;
+    e.source.postMessage({ type: "mm-ack", name, ok: true }, e.origin);
+  } catch (err) {
+    log.textContent = "오류: " + err.message;
+    e.source.postMessage({ type: "mm-ack", name, ok: false, err: err.message }, e.origin);
+  }
+});
+if (opener) opener.postMessage({ type: "mm-ready" }, "https://padlet.com");
+log.textContent = "준비 완료 — 사진을 기다리는 중…";
+</script>
+</body>
+</html>

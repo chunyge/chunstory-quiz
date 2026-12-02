@@ -45,6 +45,26 @@
           }
         }
       }
+    },
+    "museum": {
+      ".read": true,
+      "list": {
+        "$id": {
+          ".write": "!data.exists() || newData.exists()"
+        }
+      },
+      "thumb": {
+        "$id": {
+          ".write": "!data.exists()",
+          ".validate": "newData.isString() && newData.val().beginsWith('data:image/')"
+        }
+      },
+      "full": {
+        "$id": {
+          ".write": "!data.exists()",
+          ".validate": "newData.isString() && newData.val().beginsWith('data:image/')"
+        }
+      }
     }
   }
 }
