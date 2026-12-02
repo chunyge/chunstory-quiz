@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작품 관리 · 춘쌤의 한국사 박물관</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Pretendard", "Malgun Gothic", sans-serif; background: #1b120c; color: #f6efe0; }
+header { position: sticky; top: 0; z-index: 5; background: #2a1b12; border-bottom: 3px solid #b8893d; padding: 14px 22px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 1.3rem; color: #f3d79a; font-family: "Noto Serif KR", "Batang", serif; letter-spacing: .08em; }
+select, button { font-family: inherit; font-size: .95rem; padding: 8px 12px; border-radius: 6px; border: 1px solid #6b4a2a; background: #1b120c; color: #f6efe0; }
+button { cursor: pointer; font-weight: 700; }
+.legend { font-size: .85rem; color: #cbb595; margin-left: auto; }
+main { padding: 18px 22px 60px; }
+h2 { color: #f3d79a; font-size: 1.1rem; margin: 22px 0 10px; border-left: 4px solid #c0432f; padding-left: 10px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.card { background: #2a1b12; border: 2px solid #4a3220; border-radius: 8px; padding: 6px; }
+.card.on { border-color: #7ad39a; } .card.off { opacity: .55; }
+.card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #120b07; display: block; cursor: zoom-in; }
+.card .row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: .8rem; }
+.tag { padding: 2px 7px; border-radius: 999px; background: #3a2617; color: #cbb595; }
+.tag.sheet { background: #4a3a10; color: #f3d79a; } .tag.people, .tag.screen { background: #4a1a14; color: #f2a5ae; }
+.tg { padding: 4px 10px; font-size: .8rem; }
+.tg.on { background: #1f4a33; border-color: #7ad39a; }
+.zoom { position: fixed; inset: 0; background: #000e; display: none; align-items: center; justify-content: center; z-index: 9; cursor: zoom-out; }
+.zoom.open { display: flex; } .zoom img { max-width: 94vw; max-height: 92vh; }
+</style>
+</head>
+<body>
+<header>
+  <h1>작품 관리</h1>
+  <select id="cls"></select>
+  <select id="kind">
+    <option value="all">전체</option><option value="sheet">학습지만 (확인 필요)</option><option value="art">작품만</option><option value="hidden">숨김만</option>
+  </select>
+  <span class="legend">초록 테두리 = 박물관에 보임 · 학습지는 이름이 없는지 확인한 뒤 '보이기'를 눌러 주세요</span>
+</header>
+<main id="main">불러오는 중…</main>
+<div class="zoom" id="zoom"><img alt=""></div>
+<script type="module">
+import { db, ref, get, update } from "../firebase.js";
+const NAT = { goguryeo: "고구려", baekje: "백제", silla: "신라", goryeo: "고려", joseon: "조선" };
+const KIND = { art: "작품", sheet: "학습지", screen: "화면 캡처", people: "인물 사진" };
+const list = Object.entries((await get(ref(db, "museum/list"))).val() || {}).map(([id, w]) => ({ id, ...w }))
+  .sort((a, b) => a.cls.localeCompare(b.cls) || a.nation.localeCompare(b.nation) || String(a.post).localeCompare(String(b.post)) || a.idx - b.idx);
+const classes = [...new Set(list.map(w => w.cls))];
+document.getElementById("cls").innerHTML = classes.map(c => `<option>${c}</option>`).join("");
+const thumbs = {};
+async function thumb(id) { if (!(id in thumbs)) thumbs[id] = (await get(ref(db, `museum/thumb/${id}`))).val(); return thumbs[id]; }
+function render() {
+  const cls = document.getElementById("cls").value, kind = document.getElementById("kind").value;
+  const items = list.filter(w => w.cls === cls && (kind === "all" || (kind === "hidden" ? w.hidden : w.kind === kind)));
+  const groups = {}; items.forEach(w => (groups[w.nation] = groups[w.nation] || []).push(w));
+  document.getElementById("main").innerHTML = Object.keys(NAT).filter(n => groups[n]).map(n => `
+    <h2>${cls} ${NAT[n]} 모둠${groups[n].some(w => w.also) ? " (고려·조선 모둠 — 고려관·조선관에 함께 전시)" : ""} · ${groups[n].filter(w => !w.hidden).length}/${groups[n].length}점 보임</h2>
+    <div class="grid">${groups[n].map(w => `<div class="card ${w.hidden ? "off" : "on"}" data-id="${w.id}">
+      <img alt=""><div class="row"><span class="tag ${w.kind}">${KIND[w.kind] || "작품"}</span>
+      <button class="tg ${w.hidden ? "" : "on"}">${w.hidden ? "보이기" : "숨기기"}</button></div></div>`).join("")}</div>`).join("") || "<p>해당하는 사진이 없어요.</p>";
+  document.querySelectorAll(".card").forEach(c => {
+    const w = list.find(x => x.id === c.dataset.id), img = c.querySelector("img");
+    thumb(w.id).then(src => { if (src) img.src = src; });
+    img.onclick = async () => { const z = document.getElementById("zoom"); z.querySelector("img").src = img.src; z.classList.add("open");
+      const full = (await get(ref(db, `museum/full/${w.id}`))).val(); if (full) z.querySelector("img").src = full; };
+    c.querySelector(".tg").onclick = async () => { w.hidden = !w.hidden; await update(ref(db, `museum/list/${w.id}`), { hidden: w.hidden }); render(); };
+  });
+}
+document.getElementById("cls").onchange = render; document.getElementById("kind").onchange = render;
+document.getElementById("zoom").onclick = () => document.getElementById("zoom").classList.remove("open");
+render();
+</script>
+</body>
+</html>

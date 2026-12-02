@@ -153,7 +153,7 @@ const ARTIFACTS = [
     q: "거북선이 해전에서 큰 힘을 발휘한 비결은 무엇이었을까요?" }
 ];
 let WORKS = [];
-try { const s = await FB.get(FB.ref(FB.db, "museum/list")); WORKS = Object.entries(s.val() || {}).map(([id, w]) => ({ id, ...w })).sort((a, b) => String(a.post).localeCompare(String(b.post)) || a.idx - b.idx); } catch { WORKS = []; }
+try { const s = await FB.get(FB.ref(FB.db, "museum/list")); WORKS = Object.entries(s.val() || {}).map(([id, w]) => ({ id, ...w })).filter(w => !w.hidden).sort((a, b) => String(a.post).localeCompare(String(b.post)) || a.idx - b.idx); } catch { WORKS = []; }
 
 // ── 장면 ──
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -357,16 +357,22 @@ Object.entries(byHall).forEach(([hs, ks]) => {
 });
 
 // ── 반별 작품 게시판 ──
+const worksFor = (nation, cls) => WORKS.filter(w => w.cls === cls && (w.nation === nation || w.also === nation));
+function groupName(nation, cls) {
+  const ws = WORKS.filter(w => w.cls === cls && (w.nation === nation || w.also === nation));
+  if (ws.length && ws.every(w => w.also)) return "고려·조선 모둠";
+  return HALLS.find(x => x.id === nation).name.replace("관", "") + " 모둠";
+}
 const loader = new THREE.TextureLoader();
 function workBoard(h, ci) {
   const hall = HALLS[h], cls = CLASSES[ci];
-  const items = WORKS.filter(w => w.nation === hall.id && w.cls === cls);
+  const items = worksFor(hall.id, cls);
   const s = ci < 2 ? -1 : 1, slot = ci % 2;
   const x = X0 + h * HL + (slot ? HL * .73 : HL * .27), z = s * (HZ - .16);
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = s > 0 ? Math.PI : 0; g.userData.board = { h, cls }; scene.add(g);
   box(4.3, 2.9, .12, wood, 0, 2.05, 0, g);
   box(4.5, .22, .18, danM, 0, 3.55, .02, g);
-  const head = hyeonpan(`${cls}  ${hall.name.replace("관", "")} 모둠`, null, 2.6, .5); head.position.set(0, 3.85, .1); g.add(head);
+  const head = hyeonpan(`${cls}  ${groupName(hall.id, cls)}`, null, 2.6, .5); head.position.set(0, 3.85, .1); g.add(head);
   for (let i = 0; i < 3; i++) {
     const fx = (i - 1) * 1.36, item = items[i];
     box(1.22, 1.62, .06, mat("#b8893d", { metalness: .5, roughness: .4 }), fx, 1.95, .08, g);
@@ -444,8 +450,8 @@ function closeInfo() { info.classList.remove("open"); }
 const gal = document.getElementById("gal"), zoom = document.getElementById("zoom");
 function openGal(h, cls) {
   closeInfo();
-  const hall = HALLS[h], items = WORKS.filter(w => w.nation === hall.id && w.cls === cls);
-  gal.innerHTML = `<div class="head"><div><div class="sub">1학기 프로젝트 · K-문화유산 마그넷</div><h2 class="serif">${esc(cls)} ${esc(hall.name.replace("관", ""))} 모둠</h2></div>
+  const hall = HALLS[h], items = worksFor(hall.id, cls);
+  gal.innerHTML = `<div class="head"><div><div class="sub">1학기 프로젝트 · K-문화유산 마그넷</div><h2 class="serif">${esc(cls)} ${esc(groupName(hall.id, cls))}</h2></div>
     <button class="x" id="gn">다음 ▶</button><button class="x" id="gx" style="margin-left:0">✕ 닫기</button></div>
     ${items.length ? `<div class="grid">${items.map((w, i) => `<figure data-id="${esc(w.id)}"><img alt="${esc(cls)} ${esc(hall.name)} 작품 ${i + 1}"><figcaption>작품 ${i + 1}</figcaption></figure>`).join("")}</div>`
       : `<div class="empty">아직 전시할 작품이 없어요.</div>`}`;
