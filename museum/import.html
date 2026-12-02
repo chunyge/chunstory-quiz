@@ -43,7 +43,8 @@ addEventListener("message", async e => {
     e.source.postMessage({ type: "mm-ack", name, ok: false, err: err.message }, e.origin);
   }
 });
-if (opener) opener.postMessage({ type: "mm-ready" }, "https://padlet.com");
+const host = opener || (parent !== window ? parent : null);
+if (host) host.postMessage({ type: "mm-ready" }, "https://padlet.com");
 log.textContent = "준비 완료 — 사진을 기다리는 중…";
 </script>
 </body>
